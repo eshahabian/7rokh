@@ -46,15 +46,16 @@ function is_email($value) { return (bool) filter_var($value, FILTER_VALIDATE_EMA
 function casting_strlen($value) { return strlen($value); }
 function current_time($format) { return '2026-11-18 12:00:00'; }
 function casting_user_is_listed_portal_admin($id) { return in_array($id, [1, 2, 4], true); }
-$premium_ids = [1, 2];
+$premium_ids = [];
 function casting_user_is_premium($id) { global $premium_ids; return in_array((int) $id, $premium_ids, true); }
 function casting_send_mail($email, $subject, $body) { return ['ok' => true]; }
 require_once dirname(__DIR__) . '/includes/contact-messages.php';
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 
 foreach ([1, 2] as $id) { casting_admin_message_notify_sms($id, 3); }
-check(count($sms) === 2, 'Premium manager DMs alert the recipient');
+check(count($sms) === 2, 'Both manager logins alert the recipient without premium');
 check($sms[0]['mobile'] === $mobiles[3], 'Use recipient mobile');
+check(strpos($sms[0]['body'], 'به پنل کاربری مراجعه کنید') !== false, 'DM alert directs the recipient to the portal');
 check(strpos($sms[0]['body'], 'http') === false && strpos($sms[0]['body'], '7rokh.ir') === false && strpos($sms[0]['body'], '/casting-portal/') === false, 'DM notification contains no link');
 foreach ([[99, 3], [1, 1], [0, 3], [1, 0], [1, 99], [4, 3, 'contact']] as $args) { casting_admin_message_notify_sms(...$args); }
 check(count($sms) === 2, 'Invalid participants, self and non-manager replies with no manager mobiles do not notify');
@@ -111,7 +112,7 @@ $premium_ids[] = 3;
 $before = count($sms);
 casting_admin_message_notify_sms(3, 4);
 check(array_column(array_slice($sms, $before), 'mobile') === [$mobiles[4]], 'Premium member DM alerts only the recipient');
-$premium_ids = [1, 2];
+$premium_ids = [];
 $before = count($sms);
 casting_admin_message_notify_sms(1, 2);
 check(array_column(array_slice($sms, $before), 'mobile') === [$mobiles[2]], 'Manager-to-manager DM alerts the recipient once');
@@ -137,7 +138,7 @@ $premium_ids[] = 3;
 $before = count($sms);
 casting_admin_message_notify_sms(3, 1, 'chat');
 check(array_column(array_slice($sms, $before), 'mobile') === ['09123456780', '09120000001'], 'Premium chat alerts only the recipient numbers');
-$premium_ids = [1, 2];
+$premium_ids = [];
 $mobiles2 = [];
 unset($mobiles[1], $mobiles[2]);
 echo "Admin message SMS and contact reply checks passed.\n";
@@ -197,7 +198,7 @@ $before = count($sms);
 check(casting_dm_send(3, 1, 'Private member message')['ok'], 'Premium member DM succeeds');
 check(array_column(array_slice($sms, $before), 'mobile') === [$mobiles[1]], 'Premium member DM alerts only the recipient');
 check(strpos($sms[$before]['body'], 'Private member message') === false, 'SMS omits the DM text');
-$premium_ids = [1, 2];
+$premium_ids = [];
 $before = count($sms);
 check(casting_dm_send(1, 3, 'A manager message')['ok'], 'Manager DM succeeds');
 check(array_column(array_slice($sms, $before), 'mobile') === [$mobiles[3]], 'Manager DM alerts only the recipient');

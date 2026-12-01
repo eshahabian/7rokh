@@ -140,7 +140,8 @@ function casting_dm_peer_is_listable(int $peer_id): bool
     if (!$user) {
         return false;
     }
-    if (casting_get_user_role($peer_id) === '') {
+    if (casting_get_user_role($peer_id) === ''
+        && !(function_exists('casting_user_is_listed_portal_admin') && casting_user_is_listed_portal_admin($peer_id))) {
         return false;
     }
     if (function_exists('casting_user_is_suspended') && casting_user_is_suspended($peer_id)) {

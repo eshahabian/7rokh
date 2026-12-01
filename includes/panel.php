@@ -2093,24 +2093,56 @@ function casting_query_members(int $exclude_id, array $filters = [], int $page =
     ];
 
     $name_q = trim(sanitize_text_field((string) ($filters['q'] ?? '')));
+    $reveal_admins = function_exists('casting_member_search_reveal_named_portal_admins')
+        && casting_member_search_reveal_named_portal_admins($viewer_id, $name_q);
+    $named_admins = ($reveal_admins && function_exists('casting_named_portal_admin_users'))
+        ? casting_named_portal_admin_users($name_q, $exclude_id)
+        : [];
+    $match_ids = [];
     if ($name_q !== '') {
         $match_ids = casting_member_ids_matching_name($name_q, $exclude_id, 200);
-        if ($match_ids === []) {
+        if ($match_ids === [] && $named_admins === []) {
             return [
                 'users' => [],
                 'total' => 0,
             ];
         }
-        $args['include'] = $match_ids;
+        if ($match_ids !== []) {
+            $args['include'] = $match_ids;
+        }
     }
     if (!$skip_visible) {
         $args = casting_user_query_exclude_hidden_profiles($args);
+    }
+    if ($name_q !== '' && $match_ids === [] && $named_admins !== []) {
+        return [
+            'users' => $page === 1 ? $named_admins : [],
+            'total' => count($named_admins),
+        ];
     }
 
     $query = new WP_User_Query($args);
     $users = $query->get_results();
     if (!is_array($users)) {
         $users = [];
+    }
+
+    $added_admins = 0;
+    if ($page === 1 && $named_admins !== [] && !casting_member_search_blocks_admin_reveal($filters)) {
+        $present = [];
+        foreach ($users as $user) {
+            if ($user instanceof WP_User) {
+                $present[(int) $user->ID] = true;
+            }
+        }
+        foreach (array_reverse($named_admins) as $admin) {
+            if (!$admin instanceof WP_User || isset($present[(int) $admin->ID])) {
+                continue;
+            }
+            array_unshift($users, $admin);
+            $present[(int) $admin->ID] = true;
+            $added_admins++;
+        }
     }
 
     usort($users, static function (WP_User $a, WP_User $b): int {
@@ -2124,8 +2156,19 @@ function casting_query_members(int $exclude_id, array $filters = [], int $page =
 
     return [
         'users' => $users,
-        'total' => (int) $query->get_total(),
+        'total' => (int) $query->get_total() + $added_admins,
     ];
+}
+
+function casting_member_search_blocks_admin_reveal(array $filters): bool
+{
+    foreach (['activity_category', 'activity_specialty', 'gender', 'age_range', 'province', 'city'] as $key) {
+        if (trim((string) ($filters[$key] ?? '')) !== '') {
+            return true;
+        }
+    }
+
+    return casting_member_search_advanced_filters_active($filters);
 }
 
 /**
@@ -2575,7 +2618,9 @@ function casting_render_member_card(WP_User $member, int $viewer_id, ?array $dir
 {
     $id = (int) $member->ID;
     if (function_exists('casting_user_profile_is_hidden') && casting_user_profile_is_hidden($id) && $viewer_id !== $id) {
-        if (!function_exists('casting_user_is_listed_portal_admin') || !casting_user_is_listed_portal_admin($viewer_id)) {
+        $may_see_admin = function_exists('casting_viewer_may_find_hidden_portal_admins')
+            && casting_viewer_may_find_hidden_portal_admins($viewer_id);
+        if (!$may_see_admin) {
             return;
         }
     }
@@ -2727,67 +2772,99 @@ function casting_search_members_by_name(string $q, int $exclude_id, int $limit =
     }
 
     $limit = max(1, min(20, $limit));
+    $reveal_admins = function_exists('casting_member_search_reveal_named_portal_admins')
+        && casting_member_search_reveal_named_portal_admins($viewer_id, $q);
+    $named_admins = ($reveal_admins && function_exists('casting_named_portal_admin_users'))
+        ? casting_named_portal_admin_users($q, $exclude_id)
+        : [];
     $match_ids = casting_member_ids_matching_name($q, $exclude_id, max(20, $limit * 2));
-    if ($match_ids === []) {
+    if ($match_ids === [] && $named_admins === []) {
         return [];
+    }
+
+    $users = [];
+    if ($match_ids !== []) {
+        $skip_visible = $viewer_id > 0 && function_exists('casting_user_is_listed_portal_admin') && casting_user_is_listed_portal_admin($viewer_id);
+        $meta_query = [
+            'relation' => 'AND',
+            [
+                'key'     => 'casting_role',
+                'compare' => 'EXISTS',
+            ],
+        ];
+        if (!$skip_visible) {
+            $meta_query[] = casting_member_visible_meta_query();
+        }
+
+        $args = [
+            'include'    => $match_ids,
+            'number'     => $limit,
+            'orderby'    => 'display_name',
+            'order'      => 'ASC',
+            'meta_query' => $meta_query,
+        ];
+        if (!$skip_visible) {
+            $args = casting_user_query_exclude_hidden_profiles($args);
+        }
+
+        $query = new WP_User_Query($args);
+        $found = $query->get_results();
+        $users = is_array($found) ? $found : [];
     }
 
     $skip_visible = $viewer_id > 0 && function_exists('casting_user_is_listed_portal_admin') && casting_user_is_listed_portal_admin($viewer_id);
-    $meta_query = [
-        'relation' => 'AND',
-        [
-            'key'     => 'casting_role',
-            'compare' => 'EXISTS',
-        ],
-    ];
-    if (!$skip_visible) {
-        $meta_query[] = casting_member_visible_meta_query();
-    }
-
-    $args = [
-        'include'    => $match_ids,
-        'number'     => $limit,
-        'orderby'    => 'display_name',
-        'order'      => 'ASC',
-        'meta_query' => $meta_query,
-    ];
-    if (!$skip_visible) {
-        $args = casting_user_query_exclude_hidden_profiles($args);
-    }
-
-    $query = new WP_User_Query($args);
-    $users = $query->get_results();
-    if (!is_array($users)) {
-        return [];
-    }
-
     $out = [];
-    foreach ($users as $user) {
-        $id = (int) $user->ID;
-        if (!$skip_visible && casting_user_profile_is_hidden($id) && $id !== $viewer_id) {
-            continue;
+    $seen = [];
+    $append = static function (object $user) use (&$out, &$seen, $limit, $skip_visible, $reveal_admins, $viewer_id): void {
+        if (count($out) >= $limit) {
+            return;
+        }
+        $id = (int) ($user->ID ?? 0);
+        if ($id <= 0 || isset($seen[$id])) {
+            return;
+        }
+        $revealed = $reveal_admins
+            && function_exists('casting_user_is_listed_portal_admin')
+            && casting_user_is_listed_portal_admin($id);
+        if (!$skip_visible && !$revealed && function_exists('casting_user_profile_is_hidden')
+            && casting_user_profile_is_hidden($id) && $id !== $viewer_id) {
+            return;
         }
         $role = casting_get_user_role($id);
-        if ($role === '') {
-            continue;
+        if (function_exists('casting_member_search_accepts_member_role')) {
+            if (!casting_member_search_accepts_member_role($id, $role, $reveal_admins)) {
+                return;
+            }
+        } elseif ($role === '') {
+            return;
         }
-        if (!$skip_visible) {
+        if (!$skip_visible && !$revealed) {
             $profile = casting_get_profile($id);
             if (!$profile['visible']) {
-                continue;
+                return;
             }
         } else {
             $profile = casting_get_profile($id);
         }
+        $seen[$id] = true;
         $out[] = [
             'id'        => $id,
-            'name'      => (string) $user->display_name,
-            'login'     => (string) $user->user_login,
+            'name'      => (string) ($user->display_name ?? ''),
+            'login'     => (string) ($user->user_login ?? ''),
             'role'      => $role,
             'photo_url' => (string) ($profile['photo_url'] ?? ''),
             'href'      => casting_panel_profile_url($id),
         ];
+    };
+    foreach ($named_admins as $admin) {
+        $append($admin);
     }
+    foreach ($users as $user) {
+        if (is_object($user)) {
+            $append($user);
+        }
+    }
+
     return $out;
 }
 

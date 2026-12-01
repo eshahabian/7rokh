@@ -5,13 +5,14 @@ declare(strict_types=1);
 function casting_admin_message_notify_sms(int $sender_id, int $recipient_id, string $channel = 'chat'): void
 {
     if (defined('CASTING_ADMIN_MESSAGE_SMS_ENABLED') && !CASTING_ADMIN_MESSAGE_SMS_ENABLED) {
+        error_log('[casting-admin-message-sms] Notifications disabled (' . $channel . ')');
         return;
     }
 
     // Send in this request. finish_request() inside shutdown drops the SMS on LiteSpeed.
     ignore_user_abort(true);
     if (function_exists('set_time_limit')) {
-        @set_time_limit($channel === 'chat' ? 12 : 60);
+        @set_time_limit(60);
     }
     casting_admin_message_deliver_sms($sender_id, $recipient_id, $channel);
 }
@@ -28,19 +29,25 @@ function casting_admin_message_sender_is_premium(int $sender_id): bool
 function casting_admin_message_deliver_sms(int $sender_id, int $recipient_id, string $channel): void
 {
     try {
-        if ($channel === 'chat' && ($sender_id <= 0 || $recipient_id <= 0 || $sender_id === $recipient_id
-            || !get_user_by('id', $sender_id) || !get_user_by('id', $recipient_id))) {
-            return;
-        }
-
+        $manager_logins = function_exists('casting_sms_admin_logins')
+            ? casting_sms_admin_logins()
+            : ['eshahabian', 'ardavan'];
         if ($channel === 'chat') {
-            if (!casting_admin_message_sender_is_premium($sender_id)) {
+            if ($sender_id <= 0 || $recipient_id <= 0 || $sender_id === $recipient_id) {
+                return;
+            }
+            $sender = get_user_by('id', $sender_id);
+            if (!$sender || !get_user_by('id', $recipient_id)) {
+                return;
+            }
+            $sender_is_manager = in_array(strtolower((string) $sender->user_login), $manager_logins, true);
+            if (!$sender_is_manager && !casting_admin_message_sender_is_premium($sender_id)) {
                 return;
             }
             $targets = [$recipient_id => true];
         } else {
             $manager_ids = [];
-            foreach (['eshahabian', 'ardavan'] as $login) {
+            foreach ($manager_logins as $login) {
                 $manager = get_user_by('login', $login);
                 if ($manager && (int) $manager->ID > 0) {
                     $manager_ids[(int) $manager->ID] = true;
@@ -60,6 +67,7 @@ function casting_admin_message_deliver_sms(int $sender_id, int $recipient_id, st
             require_once __DIR__ . '/sms.php';
         }
         if (!casting_sms_is_configured()) {
+            error_log('[casting-admin-message-sms] Gateway not configured (' . $channel . ')');
             return;
         }
         if (!function_exists('casting_normalize_mobile')) {
@@ -74,7 +82,9 @@ function casting_admin_message_deliver_sms(int $sender_id, int $recipient_id, st
             'chat' => 'پیام جدیدی در پیام‌رسان پورتال ثبت شد.',
         ];
         $notice = $notices[$channel] ?? $notices['chat'];
-        $body = "۷ رخ\n" . $notice . "\nبرای بررسی وارد حساب خود شوید.";
+        $body = $channel === 'chat'
+            ? "۷ رخ\nپیام جدید دارید. به پنل کاربری مراجعه کنید."
+            : "۷ رخ\n" . $notice . "\nبرای بررسی وارد حساب خود شوید.";
         $sent_mobiles = [];
         $mobile_keys = ['casting_mobile', 'casting_mobile2'];
         foreach (array_keys($targets) as $user_id) {
@@ -85,7 +95,7 @@ function casting_admin_message_deliver_sms(int $sender_id, int $recipient_id, st
                 }
                 $sent_mobiles[$mobile] = true;
                 try {
-                    $result = casting_sms_send_text($mobile, $body, $channel === 'chat' ? 4 : 8);
+                    $result = casting_sms_send_text($mobile, $body, 8);
                     if (empty($result['ok'])) {
                         error_log('[casting-admin-message-sms] Gateway request failed (' . $channel . ', user ' . $user_id
                             . ', code ' . (int) ($result['code'] ?? -1) . ', HTTP ' . (int) ($result['http'] ?? 0) . ')');
@@ -101,7 +111,8 @@ function casting_admin_message_deliver_sms(int $sender_id, int $recipient_id, st
             }
         }
         if ($sent_mobiles === []) {
-            error_log('[casting-admin-message-sms] No valid mobile for channel ' . $channel);
+            error_log('[casting-admin-message-sms] No valid mobile (' . $channel
+                . ', recipient ' . $recipient_id . ')');
         }
     } catch (Throwable $e) {
         error_log('[casting-admin-message-sms] Notification failed for channel ' . $channel);

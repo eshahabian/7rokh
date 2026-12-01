@@ -18,8 +18,9 @@ $viewer_id = (int) $viewer->ID;
 $id = (int) ($_GET['id'] ?? 0);
 $member = $id > 0 ? get_user_by('id', $id) : false;
 $member_role = $member ? casting_get_user_role((int) $member->ID) : '';
+$member_is_staff = $member && function_exists('casting_user_is_listed_portal_admin') && casting_user_is_listed_portal_admin($id);
 
-if (!$member || $member_role === '') {
+if (!$member || ($member_role === '' && !$member_is_staff)) {
     casting_set_flash('error', 'کاربر پیدا نشد.');
     casting_redirect('search-users.php');
 }

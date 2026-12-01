@@ -305,8 +305,11 @@ function casting_user_can_use_member_portal(int $user_id): bool
     return casting_user_is_listed_portal_admin($user_id) || casting_user_is_portal_owner($user_id);
 }
 
+require_once __DIR__ . '/member-search-visibility.php';
+
 /**
- * پروفایل مدیران رسمی برای عموم مخفی است. خودشان و دیگر مدیران رسمی می‌توانند ببینند.
+ * پروفایل مدیران رسمی در فهرست عمومی مخفی است.
+ * جستجوی نام برای عضو ویژه و خود مدیران این حساب‌ها را برمی‌گرداند.
  */
 function casting_user_profile_is_hidden(int $user_id): bool
 {
@@ -372,7 +375,7 @@ function casting_user_can_view_member_profile(int $viewer_id, int $member_id): b
         return (bool) get_user_by('id', $member_id);
     }
     if (casting_user_profile_is_hidden($member_id)) {
-        return false;
+        return casting_viewer_may_find_hidden_portal_admins($viewer_id);
     }
     if (casting_get_user_role($member_id) === '') {
         return false;
