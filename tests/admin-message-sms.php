@@ -31,6 +31,9 @@ function casting_sms_send_text($mobile, $body, $timeout = 25) {
     if ($sms_mode === 'throw') { throw new RuntimeException('Gateway unavailable'); }
     return ['ok' => $sms_mode === 'success'];
 }
+function casting_sms_send_pattern_fixed($mobile, $pattern_id) {
+    return casting_sms_send_text($mobile, 'pattern:' . $pattern_id);
+}
 function get_option($key, $default = false) { global $options; return $options[$key] ?? $default; }
 function update_option($key, $value, $autoload = false) {
     global $options, $save_fail;
@@ -213,3 +216,10 @@ try {
     unlink($photo);
 }
 echo "Direct message SMS checks passed.\n";
+
+define('CASTING_CHAT_SMS_PATTERN_ID', 'test-chat-notice');
+$before = count($sms);
+check(casting_dm_send(2, 3, 'Saved by the API before responding', false)['ok'], 'API can save a DM with notification deferred');
+check(count($sms) === $before, 'Saving with deferred notification does not call the gateway');
+casting_admin_message_notify_sms(2, 3);
+check(count($sms) === $before + 1 && $sms[$before]['body'] === 'pattern:test-chat-notice', 'Deferred notification uses the configured chat pattern once');

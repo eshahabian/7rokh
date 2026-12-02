@@ -25,6 +25,7 @@ define('CASTING_SMS_OTP_TEMPLATE', 'کد ورود شما {x}');
 
 /** کد الگو از: وب سرویس → الگوی پیام وب سرویس (بعد از تأیید اپراتور) */
 // define('CASTING_SMS_OTP_PATTERN_ID', '12345');
+// define('CASTING_CHAT_SMS_PATTERN_ID', ''); // شناسه الگوی ثابت و تأییدشده برای اعلان پیام پنل
 
 // define('CASTING_SMS_USERNAME', 'نام-کاربری-پنل');
 // define('CASTING_SMS_PASSWORD', 'رمز-پنل');

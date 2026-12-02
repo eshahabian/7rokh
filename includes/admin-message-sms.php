@@ -9,7 +9,7 @@ function casting_admin_message_notify_sms(int $sender_id, int $recipient_id, str
         return;
     }
 
-    // Send in this request. finish_request() inside shutdown drops the SMS on LiteSpeed.
+    // Send directly in the calling request, outside shutdown handlers.
     ignore_user_abort(true);
     if (function_exists('set_time_limit')) {
         @set_time_limit(60);
@@ -86,6 +86,9 @@ function casting_admin_message_deliver_sms(int $sender_id, int $recipient_id, st
             ? "۷ رخ\nپیام جدید دارید. به پنل کاربری مراجعه کنید."
             : "۷ رخ\n" . $notice . "\nبرای بررسی وارد حساب خود شوید.";
         $sent_mobiles = [];
+        $chat_pattern = $channel === 'chat' && defined('CASTING_CHAT_SMS_PATTERN_ID')
+            ? trim((string) CASTING_CHAT_SMS_PATTERN_ID)
+            : '';
         $mobile_keys = ['casting_mobile', 'casting_mobile2'];
         foreach (array_keys($targets) as $user_id) {
             foreach ($mobile_keys as $meta_key) {
@@ -95,15 +98,16 @@ function casting_admin_message_deliver_sms(int $sender_id, int $recipient_id, st
                 }
                 $sent_mobiles[$mobile] = true;
                 try {
-                    $result = casting_sms_send_text($mobile, $body, 8);
+                    $result = $chat_pattern !== ''
+                        ? casting_sms_send_pattern_fixed($mobile, $chat_pattern)
+                        : casting_sms_send_text($mobile, $body, 8);
                     if (empty($result['ok'])) {
                         error_log('[casting-admin-message-sms] Gateway request failed (' . $channel . ', user ' . $user_id
                             . ', code ' . (int) ($result['code'] ?? -1) . ', HTTP ' . (int) ($result['http'] ?? 0) . ')');
                     } else {
                         $ref = (string) ($result['ref_id'] ?? '');
-                        if (preg_match('/^[a-zA-Z0-9-]{1,64}$/D', $ref)) {
-                            error_log('[casting-admin-message-sms] Gateway accepted (' . $channel . ', user ' . $user_id . ', ref ' . $ref . ')');
-                        }
+                        $ref_log = preg_match('/^[a-zA-Z0-9-]{1,64}$/D', $ref) ? ', ref ' . $ref : '';
+                        error_log('[casting-admin-message-sms] Gateway accepted (' . $channel . ', user ' . $user_id . $ref_log . ')');
                     }
                 } catch (Throwable $e) {
                     error_log('[casting-admin-message-sms] Gateway request failed for user ' . $user_id);

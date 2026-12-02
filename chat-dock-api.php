@@ -32,6 +32,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && session_status() === PHP_SES
     session_write_close();
 }
 
+function casting_chat_dock_respond_to_send(array $response, int $sender_id, int $recipient_id): void
+{
+    $payload = wp_json_encode($response);
+    ignore_user_abort(true);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    if (function_exists('fastcgi_finish_request')) {
+        echo $payload;
+        fastcgi_finish_request();
+    } elseif (function_exists('litespeed_finish_request')) {
+        echo $payload;
+        litespeed_finish_request();
+    } else {
+        casting_admin_message_notify_sms($sender_id, $recipient_id);
+        echo $payload;
+        return;
+    }
+
+    casting_admin_message_notify_sms($sender_id, $recipient_id);
+}
+
 if ($action === 'thread') {
     $peer_id = (int) ($_GET['peer_id'] ?? $_POST['peer_id'] ?? 0);
     if ($peer_id <= 0 || casting_get_user_role($peer_id) === '') {
@@ -200,13 +223,13 @@ if ($action === 'send') {
     }
     $peer_id = (int) ($_POST['peer_id'] ?? 0);
     $message = (string) ($_POST['message'] ?? '');
-    $result = casting_dm_send($my_id, $peer_id, $message);
+    $result = casting_dm_send($my_id, $peer_id, $message, false);
     if (empty($result['ok'])) {
         http_response_code(400);
         echo wp_json_encode(['ok' => false, 'error' => (string) ($result['error'] ?? 'ارسال ناموفق بود.')]);
         exit;
     }
-    echo wp_json_encode([
+    casting_chat_dock_respond_to_send([
         'ok'      => true,
         'message' => casting_dm_message_for_api([
             'id'           => (int) ($result['id'] ?? 0),
@@ -216,7 +239,7 @@ if ($action === 'send') {
             'created_at'   => $result['created_at'],
             'edited_at'    => '',
         ], $my_id),
-    ]);
+    ], $my_id, $peer_id);
     exit;
 }
 
@@ -227,13 +250,13 @@ if ($action === 'send_photo') {
         exit;
     }
     $peer_id = (int) ($_POST['peer_id'] ?? 0);
-    $result = casting_dm_send_photo($my_id, $peer_id, 'photo');
+    $result = casting_dm_send_photo($my_id, $peer_id, 'photo', false);
     if (empty($result['ok'])) {
         http_response_code(400);
         echo wp_json_encode(['ok' => false, 'error' => (string) ($result['error'] ?? 'ارسال عکس ناموفق بود.')]);
         exit;
     }
-    echo wp_json_encode([
+    casting_chat_dock_respond_to_send([
         'ok'      => true,
         'message' => casting_dm_message_for_api([
             'id'           => (int) ($result['id'] ?? 0),
@@ -243,7 +266,7 @@ if ($action === 'send_photo') {
             'created_at'   => current_time('mysql'),
             'edited_at'    => '',
         ], $my_id),
-    ]);
+    ], $my_id, $peer_id);
     exit;
 }
 
