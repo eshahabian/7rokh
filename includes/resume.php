@@ -80,7 +80,8 @@ function casting_resume_icon(string $name): string
  *   facts:list<array{label:string,value:string}>,
  *   activities:list<array{title:string,meta:string}>,
  *   info:list<array{label:string,text:string,icon:string,ltr:bool}>,
- *   skills:list<array{label:string,width:int}>
+ *   skills:list<array{label:string,width:int}>,
+ *   show_skills:bool
  * }
  */
 function casting_resume_view_model(int $member_id, int $viewer_id, array $profile): array
@@ -97,6 +98,18 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     if ($photo === '') {
         $photo = trim((string) ($profile['photo_full'] ?? ''));
     }
+
+    if (!function_exists('casting_profile_hides_talent_fields')) {
+        $activities_file = __DIR__ . '/activities.php';
+        if (is_file($activities_file)) {
+            require_once $activities_file;
+        }
+    }
+    $activity_keys = is_array($profile['activities'] ?? null) ? $profile['activities'] : [];
+    $show_talent = !function_exists('casting_profile_hides_talent_fields')
+        || !casting_profile_hides_talent_fields($activity_keys, $member_id);
+    $show_artistic = function_exists('casting_activities_show_artistic_works')
+        && casting_activities_show_artistic_works($activity_keys);
 
     $is_self = $viewer_id === $member_id;
     $full = $is_self || casting_user_can_download_member_resumes($viewer_id);
@@ -144,11 +157,13 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         ? casting_resume_fa_digits($years) . ' سال'
         : '';
     $push_info('سابقه', $years_text, 'work', false);
-    $video = trim((string) ($profile['video_url'] ?? ''));
-    if ($video === '') {
-        $video = trim((string) ($profile['video_file_url'] ?? ''));
+    if ($show_talent) {
+        $video = trim((string) ($profile['video_url'] ?? ''));
+        if ($video === '') {
+            $video = trim((string) ($profile['video_file_url'] ?? ''));
+        }
+        $push_info('ویدیو', $video, 'video', $video !== '');
     }
-    $push_info('ویدیو', $video, 'video', $video !== '');
 
     $education = [];
     $degrees = casting_education_degree_labels();
@@ -181,8 +196,12 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
             ];
         }
     };
-    $push_work(is_array($profile['work_credits'] ?? null) ? $profile['work_credits'] : []);
-    $push_work(is_array($profile['artistic_works'] ?? null) ? $profile['artistic_works'] : []);
+    if ($show_talent) {
+        $push_work(is_array($profile['work_credits'] ?? null) ? $profile['work_credits'] : []);
+    }
+    if ($show_artistic) {
+        $push_work(is_array($profile['artistic_works'] ?? null) ? $profile['artistic_works'] : []);
+    }
 
     $awards = [];
     foreach (casting_normalize_award_items($profile['award_items'] ?? ($profile['awards'] ?? [])) as $award) {
@@ -193,6 +212,8 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     }
 
     $skills = [];
+    $language_bits = [];
+    if ($show_talent) {
     $skill_labels = casting_skill_labels();
     foreach (casting_normalize_skill_items($profile['skill_items'] ?? []) as $row) {
         $key = $row['skill'];
@@ -217,7 +238,6 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         $skills[] = ['label' => $other, 'width' => 100];
     }
 
-    $language_bits = [];
     $levels = casting_language_level_labels();
     foreach (casting_normalize_language_items($profile['language_items'] ?? []) as $lang) {
         $label = (string) $lang['name'];
@@ -241,6 +261,7 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
             }
         }
     }
+    }
 
     $facts = [];
     $push_fact = static function (string $label, string $value) use (&$facts): void {
@@ -252,30 +273,32 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     };
     $genders = casting_gender_labels();
     $push_fact('جنسیت', (string) ($genders[(string) ($profile['gender'] ?? '')] ?? ''));
-    $push_fact('قد', casting_format_body_metric_value('height', (string) ($profile['height'] ?? '')));
-    $push_fact('وزن', casting_format_body_metric_value('weight', (string) ($profile['weight'] ?? '')));
-    $push_fact('رنگ چشم', (string) (casting_eye_color_labels()[(string) ($profile['eye_color'] ?? '')] ?? ''));
-    $push_fact('رنگ مو', (string) (casting_hair_color_labels()[(string) ($profile['hair_color'] ?? '')] ?? ''));
-    $push_fact('رنگ پوست', (string) (casting_look_labels()[(string) ($profile['look'] ?? '')] ?? ''));
-    $accent = casting_format_accent_display(
-        (string) ($profile['accent'] ?? ''),
-        (string) ($profile['accent_other'] ?? '')
-    );
-    $push_fact('لهجه', $accent);
-    $age_ranges = casting_age_range_options();
-    $age_key = (string) ($profile['apparent_age_range'] ?? '');
-    $apparent = ($age_key !== '' && isset($age_ranges[$age_key]['label'])) ? (string) $age_ranges[$age_key]['label'] : '';
-    $push_fact('رده سنی ظاهری', $apparent);
-    $push_fact('زبان', implode('، ', $language_bits));
-    $push_fact('آمادگی', (string) (casting_availability_labels()[(string) ($profile['availability'] ?? '')] ?? ''));
+    if ($show_talent) {
+        $push_fact('قد', casting_format_body_metric_value('height', (string) ($profile['height'] ?? '')));
+        $push_fact('وزن', casting_format_body_metric_value('weight', (string) ($profile['weight'] ?? '')));
+        $push_fact('رنگ چشم', (string) (casting_eye_color_labels()[(string) ($profile['eye_color'] ?? '')] ?? ''));
+        $push_fact('رنگ مو', (string) (casting_hair_color_labels()[(string) ($profile['hair_color'] ?? '')] ?? ''));
+        $push_fact('رنگ پوست', (string) (casting_look_labels()[(string) ($profile['look'] ?? '')] ?? ''));
+        $accent = casting_format_accent_display(
+            (string) ($profile['accent'] ?? ''),
+            (string) ($profile['accent_other'] ?? '')
+        );
+        $push_fact('لهجه', $accent);
+        $age_ranges = casting_age_range_options();
+        $age_key = (string) ($profile['apparent_age_range'] ?? '');
+        $apparent = ($age_key !== '' && isset($age_ranges[$age_key]['label'])) ? (string) $age_ranges[$age_key]['label'] : '';
+        $push_fact('رده سنی ظاهری', $apparent);
+        $push_fact('زبان', implode('، ', $language_bits));
+        $push_fact('آمادگی', (string) (casting_availability_labels()[(string) ($profile['availability'] ?? '')] ?? ''));
+        $health = casting_format_health_display(
+            (string) ($profile['health_well'] ?? ''),
+            (string) ($profile['health_status'] ?? '')
+        );
+        $push_fact('سلامت', $health);
+    }
     $license_key = (string) ($profile['activity_license'] ?? '');
     $license_text = $license_key === 'yes' ? 'دارد' : ($license_key === 'no' ? 'ندارد' : '');
     $push_fact('پروانه فعالیت', $license_text);
-    $health = casting_format_health_display(
-        (string) ($profile['health_well'] ?? ''),
-        (string) ($profile['health_status'] ?? '')
-    );
-    $push_fact('سلامت', $health);
     $orgs = casting_format_artistic_membership(is_array($profile['artistic_membership'] ?? null) ? $profile['artistic_membership'] : []);
     $push_fact('تشکل هنری', $orgs);
 
@@ -315,8 +338,9 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         'awards'    => $awards,
         'facts'      => $facts,
         'activities' => $activities,
-        'info'       => $info,
-        'skills'    => $skills,
+        'info'        => $info,
+        'skills'      => $skills,
+        'show_skills' => $show_talent,
     ];
 }
 
@@ -686,6 +710,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
           </ul>
         </section>
 
+        <?php if (!empty($model['show_skills'])) : ?>
         <section class="section">
           <?php casting_resume_heading('مهارت‌ها', 'skill'); ?>
           <?php foreach ($model['skills'] as $skill) : ?>
@@ -695,6 +720,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
             </div>
           <?php endforeach; ?>
         </section>
+        <?php endif; ?>
       </div>
     </div>
   </article>
