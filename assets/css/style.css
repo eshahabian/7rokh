@@ -2749,34 +2749,40 @@ html[data-theme="day"] .profile-credit-list li {
   margin-bottom: 0.75rem;
 }
 
+.member-preview-actions .btn,
+.member-preview-actions .btn-primary,
+.member-preview-actions .btn-ghost,
 .member-preview-btn {
   width: 100%;
   justify-content: center;
-  border: 0;
+  background: #6e6e6e;
+  color: #fff;
+  border: 1px solid #5c5c5c;
+}
+
+.member-preview-actions .btn:hover,
+.member-preview-actions .btn-primary:hover,
+.member-preview-actions .btn-ghost:hover,
+.member-preview-btn:hover {
+  background: #5a5a5a;
   color: #fff;
 }
 
-.member-preview-btn--interest {
-  background: linear-gradient(180deg, #47c96f, #2f9f55);
+.member-preview-btn--interest,
+.member-preview-btn--sms,
+.member-preview-btn--favorite,
+.member-preview-btn--favorite.is-active {
+  background: #6e6e6e;
+  color: #fff;
+  border: 1px solid #5c5c5c;
 }
 
-.member-preview-btn--sms {
-  background: linear-gradient(180deg, #f0a044, #d97b1d);
-}
-
-.member-preview-btn--sms:disabled {
+.member-preview-btn--sms:disabled,
+.member-preview-actions .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.member-preview-btn--favorite {
-  background: transparent;
-  color: var(--accent-strong);
-  border: 1px solid rgba(212, 165, 116, 0.55);
-}
-
-.member-preview-btn--favorite.is-active {
-  background: rgba(212, 165, 116, 0.12);
+  background: #6e6e6e;
+  color: #fff;
 }
 
 .member-preview-add-project {
@@ -9828,16 +9834,20 @@ html.is-native-app .panel-stat-card span {
 
 .member-card-resume {
   display: block;
-  padding: 0.4rem 0.5rem 0.5rem;
+  margin: 0.35rem 0.4rem 0.45rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 999px;
+  background: #6e6e6e;
   text-align: center;
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--accent-strong);
+  color: #fff;
   text-decoration: none;
 }
 
 .member-card-resume:hover {
-  color: var(--accent);
+  background: #5a5a5a;
+  color: #fff;
 }
 
 .member-card-photo {

@@ -76,6 +76,8 @@ function casting_resume_icon(string $name): string
  *   works:list<array{title:string,meta:string}>,
  *   work_note:string,
  *   awards:list<array{title:string,year:string}>,
+ *   facts:list<array{label:string,value:string}>,
+ *   activities:list<array{title:string,meta:string}>,
  *   info:list<array{text:string,icon:string,ltr:bool}>,
  *   skills:list<array{label:string,width:int}>
  * }
@@ -109,15 +111,30 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         if ($mobile !== '') {
             $info[] = ['text' => casting_resume_fa_digits($mobile), 'icon' => 'phone', 'ltr' => true];
         }
+        $mobile2 = trim((string) ($profile['mobile2'] ?? ''));
+        if ($mobile2 !== '' && $mobile2 !== $mobile) {
+            $info[] = ['text' => casting_resume_fa_digits($mobile2), 'icon' => 'phone', 'ltr' => true];
+        }
+        $phone = trim((string) ($profile['phone'] ?? ''));
+        if ($phone !== '') {
+            $info[] = ['text' => casting_resume_fa_digits($phone), 'icon' => 'phone', 'ltr' => true];
+        }
     }
 
+    $provinces = casting_province_labels();
+    $province = trim((string) ($provinces[(string) ($profile['province'] ?? '')] ?? ''));
     $city = trim((string) ($profile['city'] ?? ''));
-    if ($city === '') {
-        $provinces = casting_province_labels();
-        $city = (string) ($provinces[(string) ($profile['province'] ?? '')] ?? '');
+    if ($city !== '' && $province !== '' && $city !== $province) {
+        $place = $city . '، ' . $province;
+    } else {
+        $place = $city !== '' ? $city : $province;
     }
-    if ($city !== '') {
-        $info[] = ['text' => $city, 'icon' => 'pin', 'ltr' => false];
+    if ($place !== '') {
+        $info[] = ['text' => $place, 'icon' => 'pin', 'ltr' => false];
+    }
+    $residence = trim((string) ($profile['residence'] ?? ''));
+    if ($residence !== '' && $residence !== $city && $residence !== $place) {
+        $info[] = ['text' => 'ساکن ' . $residence, 'icon' => 'pin', 'ltr' => false];
     }
 
     if ($full) {
@@ -233,6 +250,78 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     if ($accent !== '') {
         $skills[] = ['label' => 'لهجه ' . $accent, 'width' => 88];
     }
+    if ($skills === []) {
+        $legacy = trim((string) ($profile['skills'] ?? ''));
+        if ($legacy !== '' && $legacy !== '—') {
+            foreach (preg_split('/\s*[،,]\s*/u', $legacy) ?: [] as $part) {
+                $part = trim((string) $part);
+                if ($part === '' || $part === '—') {
+                    continue;
+                }
+                $skills[] = ['label' => $part, 'width' => 100];
+            }
+        }
+    }
+
+    $facts = [];
+    $push_fact = static function (string $label, string $value) use (&$facts): void {
+        $value = trim($value);
+        if ($label === '' || $value === '' || $value === '—') {
+            return;
+        }
+        $facts[] = ['label' => $label, 'value' => $value];
+    };
+    $genders = casting_gender_labels();
+    $push_fact('جنسیت', (string) ($genders[(string) ($profile['gender'] ?? '')] ?? ''));
+    $push_fact('قد', casting_format_body_metric_value('height', (string) ($profile['height'] ?? '')));
+    $push_fact('وزن', casting_format_body_metric_value('weight', (string) ($profile['weight'] ?? '')));
+    $push_fact('رنگ چشم', (string) (casting_eye_color_labels()[(string) ($profile['eye_color'] ?? '')] ?? ''));
+    $push_fact('رنگ مو', (string) (casting_hair_color_labels()[(string) ($profile['hair_color'] ?? '')] ?? ''));
+    $push_fact('رنگ پوست', (string) (casting_look_labels()[(string) ($profile['look'] ?? '')] ?? ''));
+    $age_ranges = casting_age_range_options();
+    $age_key = (string) ($profile['apparent_age_range'] ?? '');
+    if ($age_key !== '' && isset($age_ranges[$age_key]['label'])) {
+        $push_fact('سن ظاهری', (string) $age_ranges[$age_key]['label']);
+    }
+    $push_fact('آمادگی', (string) (casting_availability_labels()[(string) ($profile['availability'] ?? '')] ?? ''));
+    if ((string) ($profile['activity_license'] ?? '') === 'yes') {
+        $push_fact('پروانه فعالیت', 'دارد');
+    }
+    $health = casting_format_health_display(
+        (string) ($profile['health_well'] ?? ''),
+        (string) ($profile['health_status'] ?? '')
+    );
+    if ($health !== '' && $health !== '—' && $health !== 'سالم') {
+        $push_fact('سلامت', $health);
+    }
+    $orgs = casting_format_artistic_membership(is_array($profile['artistic_membership'] ?? null) ? $profile['artistic_membership'] : []);
+    if ($orgs !== '' && $orgs !== '—' && $orgs !== 'خیر') {
+        $push_fact('تشکل هنری', $orgs);
+    }
+
+    if (!function_exists('casting_group_activities_for_display')) {
+        $activities_file = __DIR__ . '/activities.php';
+        if (is_file($activities_file)) {
+            require_once $activities_file;
+        }
+    }
+    $activities = [];
+    if (function_exists('casting_group_activities_for_display')) {
+        $groups = casting_group_activities_for_display(
+            is_array($profile['activities'] ?? null) ? $profile['activities'] : [],
+            $member_id,
+            $viewer_id
+        );
+        foreach ($groups as $group) {
+            $items = isset($group['items']) && is_array($group['items']) ? $group['items'] : [];
+            $meta = trim(implode('، ', array_map('strval', $items)));
+            $title = trim((string) ($group['category'] ?? ''));
+            if ($title === '' && $meta === '') {
+                continue;
+            }
+            $activities[] = ['title' => $title !== '' ? $title : $meta, 'meta' => $title !== '' ? $meta : ''];
+        }
+    }
 
     return [
         'name'      => $name !== '' ? $name : 'بدون نام',
@@ -244,7 +333,9 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         'works'     => $works,
         'work_note' => trim((string) ($profile['work_history'] ?? '')),
         'awards'    => $awards,
-        'info'      => $info,
+        'facts'      => $facts,
+        'activities' => $activities,
+        'info'       => $info,
         'skills'    => $skills,
     ];
 }
@@ -373,10 +464,12 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       z-index: 1;
       display: grid;
       grid-template-columns: 1.28fr 0.86fr;
+      direction: rtl;
       gap: 26px;
       padding: 22px 34px 36px 30px;
       align-items: start;
     }
+    .col-main, .col-side { direction: rtl; min-width: 0; }
     .section { margin: 0 0 18px; break-inside: avoid; }
     .section:last-child { margin-bottom: 0; }
     h2 {
@@ -454,10 +547,33 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       .logo { width: 64px; height: 64px; }
     }
     @media print {
-      body { background: #fff; padding: 0; }
-      .toolbar { display: none; }
-      .sheet { box-shadow: none; max-width: none; }
-      @page { size: A4; margin: 0; }
+      body, .sheet, .name, .role, .prose, .note, h2, h3, .meta, .when, .skill-name, .info-list li {
+        font-family: Tahoma, "Segoe UI", sans-serif;
+      }
+      body {
+        background: #fff;
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .toolbar { display: none !important; }
+      .sheet {
+        box-shadow: none;
+        width: auto;
+        max-width: none;
+        min-height: 0;
+        overflow: visible;
+      }
+      .columns {
+        display: grid !important;
+        grid-template-columns: 1.28fr 0.86fr !important;
+        direction: rtl;
+      }
+      .header { padding: 26px 28px 4px 26px; }
+      .name { font-size: 32px; }
+      .avatar-ring { width: 132px; height: 132px; }
+      .logo { width: 78px; height: 78px; }
+      @page { size: A4; margin: 12mm; }
     }
   </style>
 </head>
@@ -469,7 +585,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       <?php if ($is_self) : ?>
         <a href="<?= $edit ?>">ویرایش پروفایل</a>
       <?php endif; ?>
-      <button type="button" onclick="window.print()">چاپ یا ذخیره PDF</button>
+      <button type="button" id="resume-print">چاپ یا ذخیره PDF</button>
     </div>
   </div>
 
@@ -502,6 +618,32 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
 
     <div class="columns">
       <div class="col-main">
+        <?php if ($model['facts'] !== []) : ?>
+          <section class="section">
+            <?php casting_resume_heading('مشخصات', 'user'); ?>
+            <?php foreach ($model['facts'] as $fact) : ?>
+              <article class="entry">
+                <h3><span class="dot"></span><?= casting_e($fact['label']) ?></h3>
+                <p class="meta"><?= casting_e($fact['value']) ?></p>
+              </article>
+            <?php endforeach; ?>
+          </section>
+        <?php endif; ?>
+
+        <?php if (($model['activities'] ?? []) !== []) : ?>
+          <section class="section">
+            <?php casting_resume_heading('نوع فعالیت', 'work'); ?>
+            <?php foreach ($model['activities'] as $activity) : ?>
+              <article class="entry">
+                <h3><span class="dot"></span><?= casting_e($activity['title']) ?></h3>
+                <?php if ($activity['meta'] !== '') : ?>
+                  <p class="meta"><?= casting_e($activity['meta']) ?></p>
+                <?php endif; ?>
+              </article>
+            <?php endforeach; ?>
+          </section>
+        <?php endif; ?>
+
         <?php if ($model['bio'] !== '') : ?>
           <section class="section">
             <?php casting_resume_heading('درباره من', 'user'); ?>
@@ -586,6 +728,16 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       </div>
     </div>
   </article>
+  <script>
+    document.getElementById('resume-print').addEventListener('click', function () {
+      var go = function () { window.print(); };
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(go);
+      } else {
+        go();
+      }
+    });
+  </script>
 </body>
 </html>
     <?php
