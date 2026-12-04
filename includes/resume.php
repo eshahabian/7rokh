@@ -78,7 +78,7 @@ function casting_resume_icon(string $name): string
  *   awards:list<array{title:string,year:string}>,
  *   facts:list<array{label:string,value:string}>,
  *   activities:list<array{title:string,meta:string}>,
- *   info:list<array{text:string,icon:string,ltr:bool}>,
+ *   info:list<array{label:string,text:string,icon:string,ltr:bool}>,
  *   skills:list<array{label:string,width:int}>
  * }
  */
@@ -102,24 +102,24 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     $show_contact = $full;
 
     $info = [];
-    if ($show_contact) {
-        $email = casting_resume_real_email((string) ($profile['email'] ?? ''));
-        if ($email !== '') {
-            $info[] = ['text' => $email, 'icon' => 'mail', 'ltr' => true];
-        }
-        $mobile = trim((string) ($profile['mobile'] ?? ''));
-        if ($mobile !== '') {
-            $info[] = ['text' => casting_resume_fa_digits($mobile), 'icon' => 'phone', 'ltr' => true];
-        }
-        $mobile2 = trim((string) ($profile['mobile2'] ?? ''));
-        if ($mobile2 !== '' && $mobile2 !== $mobile) {
-            $info[] = ['text' => casting_resume_fa_digits($mobile2), 'icon' => 'phone', 'ltr' => true];
-        }
-        $phone = trim((string) ($profile['phone'] ?? ''));
-        if ($phone !== '') {
-            $info[] = ['text' => casting_resume_fa_digits($phone), 'icon' => 'phone', 'ltr' => true];
-        }
+    $push_info = static function (string $label, string $text, string $icon, bool $ltr) use (&$info): void {
+        $info[] = [
+            'label' => $label,
+            'text'  => trim($text),
+            'icon'  => $icon,
+            'ltr'   => $ltr,
+        ];
+    };
+    $email = $show_contact ? casting_resume_real_email((string) ($profile['email'] ?? '')) : '';
+    $mobile = $show_contact ? trim((string) ($profile['mobile'] ?? '')) : '';
+    $phone = $show_contact ? trim((string) ($profile['phone'] ?? '')) : '';
+    $push_info('ایمیل', $email, 'mail', true);
+    $push_info('موبایل', $mobile !== '' ? casting_resume_fa_digits($mobile) : '', 'phone', true);
+    $mobile2 = $show_contact ? trim((string) ($profile['mobile2'] ?? '')) : '';
+    if ($mobile2 !== '' && $mobile2 !== $mobile) {
+        $push_info('موبایل دوم', casting_resume_fa_digits($mobile2), 'phone', true);
     }
+    $push_info('تلفن', $phone !== '' ? casting_resume_fa_digits($phone) : '', 'phone', true);
 
     $provinces = casting_province_labels();
     $province = trim((string) ($provinces[(string) ($profile['province'] ?? '')] ?? ''));
@@ -129,31 +129,32 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     } else {
         $place = $city !== '' ? $city : $province;
     }
-    if ($place !== '') {
-        $info[] = ['text' => $place, 'icon' => 'pin', 'ltr' => false];
-    }
+    $push_info('شهر', $place, 'pin', false);
     $residence = trim((string) ($profile['residence'] ?? ''));
     if ($residence !== '' && $residence !== $city && $residence !== $place) {
-        $info[] = ['text' => 'ساکن ' . $residence, 'icon' => 'pin', 'ltr' => false];
+        $push_info('محل سکونت', $residence, 'pin', false);
     }
 
+    $birth = '';
     if ($full) {
         $birth = casting_format_jalali_from_gregorian((string) ($profile['birthdate'] ?? ''));
         if ($birth !== '') {
-            $info[] = ['text' => casting_resume_fa_digits($birth), 'icon' => 'cal', 'ltr' => false];
+            $birth = casting_resume_fa_digits($birth);
         }
     }
-    if (!$full || !isset($birth) || $birth === '') {
+    if ($birth === '') {
         $age = trim((string) ($profile['age'] ?? ''));
         if ($age !== '' && ctype_digit($age)) {
-            $info[] = ['text' => casting_resume_fa_digits($age) . ' سال', 'icon' => 'cal', 'ltr' => false];
+            $birth = casting_resume_fa_digits($age) . ' سال';
         }
     }
+    $push_info('تاریخ تولد', $birth, 'cal', false);
 
     $years = trim((string) ($profile['experience'] ?? ''));
-    if ($years !== '' && ctype_digit($years) && (int) $years > 0) {
-        $info[] = ['text' => casting_resume_fa_digits($years) . ' سال سابقه', 'icon' => 'work', 'ltr' => false];
-    }
+    $years_text = ($years !== '' && ctype_digit($years) && (int) $years > 0)
+        ? casting_resume_fa_digits($years) . ' سال'
+        : '';
+    $push_info('سابقه', $years_text, 'work', false);
 
     $education = [];
     $degrees = casting_education_degree_labels();
@@ -266,8 +267,8 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     $facts = [];
     $push_fact = static function (string $label, string $value) use (&$facts): void {
         $value = trim($value);
-        if ($label === '' || $value === '' || $value === '—') {
-            return;
+        if ($value === '—') {
+            $value = '';
         }
         $facts[] = ['label' => $label, 'value' => $value];
     };
@@ -284,20 +285,16 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         $push_fact('سن ظاهری', (string) $age_ranges[$age_key]['label']);
     }
     $push_fact('آمادگی', (string) (casting_availability_labels()[(string) ($profile['availability'] ?? '')] ?? ''));
-    if ((string) ($profile['activity_license'] ?? '') === 'yes') {
-        $push_fact('پروانه فعالیت', 'دارد');
-    }
+    $license_key = (string) ($profile['activity_license'] ?? '');
+    $license_text = $license_key === 'yes' ? 'دارد' : ($license_key === 'no' ? 'ندارد' : '');
+    $push_fact('پروانه فعالیت', $license_text);
     $health = casting_format_health_display(
         (string) ($profile['health_well'] ?? ''),
         (string) ($profile['health_status'] ?? '')
     );
-    if ($health !== '' && $health !== '—' && $health !== 'سالم') {
-        $push_fact('سلامت', $health);
-    }
+    $push_fact('سلامت', $health);
     $orgs = casting_format_artistic_membership(is_array($profile['artistic_membership'] ?? null) ? $profile['artistic_membership'] : []);
-    if ($orgs !== '' && $orgs !== '—' && $orgs !== 'خیر') {
-        $push_fact('تشکل هنری', $orgs);
-    }
+    $push_fact('تشکل هنری', $orgs);
 
     if (!function_exists('casting_group_activities_for_display')) {
         $activities_file = __DIR__ . '/activities.php';
@@ -526,6 +523,9 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       color: #3a4654;
     }
     .info-list svg { flex: none; color: #6f8f88; }
+    .info-list .info-label { color: #8b939e; }
+    .info-list .info-value { color: #3a4654; }
+    .info-list .info-value:empty { display: none; }
     .info-list .ltr { direction: ltr; unicode-bidi: isolate; }
     .skill { margin: 0 0 8px; }
     .skill-name { margin: 0 0 3px; font-size: 12px; line-height: 1.35; color: #3a4654; text-align: right; }
@@ -579,7 +579,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
 </head>
 <body>
   <div class="toolbar">
-    <p>خروجی از اطلاعات پروفایل است. بخشی که پر نشده باشد روی برگه نمی‌آید. برای ذخیرهٔ PDF از چاپ استفاده کنید.</p>
+    <p>خروجی از اطلاعات پروفایل است. اگر فیلدی پر نشده باشد همان‌جا خالی می‌ماند. برای ذخیرهٔ PDF از چاپ استفاده کنید.</p>
     <div class="toolbar-actions">
       <a href="<?= $back ?>">بازگشت</a>
       <?php if ($is_self) : ?>
@@ -618,113 +618,100 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
 
     <div class="columns">
       <div class="col-main">
-        <?php if ($model['facts'] !== []) : ?>
-          <section class="section">
-            <?php casting_resume_heading('مشخصات', 'user'); ?>
-            <?php foreach ($model['facts'] as $fact) : ?>
-              <article class="entry">
-                <h3><span class="dot"></span><?= casting_e($fact['label']) ?></h3>
+        <section class="section">
+          <?php casting_resume_heading('مشخصات', 'user'); ?>
+          <?php foreach ($model['facts'] as $fact) : ?>
+            <article class="entry">
+              <h3><span class="dot"></span><?= casting_e($fact['label']) ?></h3>
+              <?php if ($fact['value'] !== '') : ?>
                 <p class="meta"><?= casting_e($fact['value']) ?></p>
-              </article>
-            <?php endforeach; ?>
-          </section>
-        <?php endif; ?>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+        </section>
 
-        <?php if (($model['activities'] ?? []) !== []) : ?>
-          <section class="section">
-            <?php casting_resume_heading('نوع فعالیت', 'work'); ?>
-            <?php foreach ($model['activities'] as $activity) : ?>
-              <article class="entry">
-                <h3><span class="dot"></span><?= casting_e($activity['title']) ?></h3>
-                <?php if ($activity['meta'] !== '') : ?>
-                  <p class="meta"><?= casting_e($activity['meta']) ?></p>
-                <?php endif; ?>
-              </article>
-            <?php endforeach; ?>
-          </section>
-        <?php endif; ?>
+        <section class="section">
+          <?php casting_resume_heading('نوع فعالیت', 'work'); ?>
+          <?php foreach ($model['activities'] as $activity) : ?>
+            <article class="entry">
+              <h3><span class="dot"></span><?= casting_e($activity['title']) ?></h3>
+              <?php if ($activity['meta'] !== '') : ?>
+                <p class="meta"><?= casting_e($activity['meta']) ?></p>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+        </section>
 
-        <?php if ($model['bio'] !== '') : ?>
-          <section class="section">
-            <?php casting_resume_heading('درباره من', 'user'); ?>
+        <section class="section">
+          <?php casting_resume_heading('درباره من', 'user'); ?>
+          <?php if ($model['bio'] !== '') : ?>
             <p class="prose"><?= nl2br(casting_e($model['bio'])) ?></p>
-          </section>
-        <?php endif; ?>
+          <?php endif; ?>
+        </section>
 
-        <?php if ($model['education'] !== []) : ?>
-          <section class="section">
-            <?php casting_resume_heading('سوابق تحصیلی', 'edu'); ?>
-            <div class="edu-grid">
-              <?php foreach ($model['education'] as $item) : ?>
-                <article class="entry">
-                  <h3><span class="dot"></span><?= casting_e($item['title']) ?></h3>
-                  <?php if ($item['meta'] !== '') : ?>
-                    <p class="meta"><?= casting_e($item['meta']) ?></p>
-                  <?php endif; ?>
-                </article>
-              <?php endforeach; ?>
-            </div>
-          </section>
-        <?php endif; ?>
+        <section class="section">
+          <?php casting_resume_heading('سوابق تحصیلی', 'edu'); ?>
+          <?php foreach ($model['education'] as $item) : ?>
+            <article class="entry">
+              <h3><span class="dot"></span><?= casting_e($item['title']) ?></h3>
+              <?php if ($item['meta'] !== '') : ?>
+                <p class="meta"><?= casting_e($item['meta']) ?></p>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+        </section>
 
-        <?php if ($model['works'] !== [] || $model['work_note'] !== '') : ?>
-          <section class="section">
-            <?php casting_resume_heading('تجربه کاری', 'work'); ?>
-            <?php foreach ($model['works'] as $work) : ?>
-              <article class="entry">
-                <h3><span class="dot"></span><?= casting_e($work['title']) ?></h3>
-                <?php if ($work['meta'] !== '') : ?>
-                  <p class="meta"><?= casting_e($work['meta']) ?></p>
-                <?php endif; ?>
-              </article>
-            <?php endforeach; ?>
-            <?php if ($model['work_note'] !== '') : ?>
-              <p class="note"><?= nl2br(casting_e($model['work_note'])) ?></p>
-            <?php endif; ?>
-          </section>
-        <?php endif; ?>
+        <section class="section">
+          <?php casting_resume_heading('تجربه کاری', 'work'); ?>
+          <?php foreach ($model['works'] as $work) : ?>
+            <article class="entry">
+              <h3><span class="dot"></span><?= casting_e($work['title']) ?></h3>
+              <?php if ($work['meta'] !== '') : ?>
+                <p class="meta"><?= casting_e($work['meta']) ?></p>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+          <?php if ($model['work_note'] !== '') : ?>
+            <p class="note"><?= nl2br(casting_e($model['work_note'])) ?></p>
+          <?php endif; ?>
+        </section>
 
-        <?php if ($model['awards'] !== []) : ?>
-          <section class="section">
-            <?php casting_resume_heading('جوایز و افتخارات', 'award'); ?>
-            <?php foreach ($model['awards'] as $award) : ?>
-              <article class="entry">
-                <h3><span class="dot"></span><?= casting_e($award['title']) ?></h3>
-                <?php if ($award['year'] !== '') : ?>
-                  <p class="when"><?= casting_e($award['year']) ?></p>
-                <?php endif; ?>
-              </article>
-            <?php endforeach; ?>
-          </section>
-        <?php endif; ?>
+        <section class="section">
+          <?php casting_resume_heading('جوایز و افتخارات', 'award'); ?>
+          <?php foreach ($model['awards'] as $award) : ?>
+            <article class="entry">
+              <h3><span class="dot"></span><?= casting_e($award['title']) ?></h3>
+              <?php if ($award['year'] !== '') : ?>
+                <p class="when"><?= casting_e($award['year']) ?></p>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+        </section>
       </div>
 
       <div class="col-side">
-        <?php if ($model['info'] !== []) : ?>
-          <section class="section">
-            <?php casting_resume_heading('اطلاعات شخصی', 'user'); ?>
-            <ul class="info-list">
-              <?php foreach ($model['info'] as $row) : ?>
-                <li>
-                  <span<?= !empty($row['ltr']) ? ' class="ltr"' : '' ?>><?= casting_e($row['text']) ?></span>
-                  <?= casting_resume_icon($row['icon']) ?>
-                </li>
-              <?php endforeach; ?>
-            </ul>
-          </section>
-        <?php endif; ?>
-
-        <?php if ($model['skills'] !== []) : ?>
-          <section class="section">
-            <?php casting_resume_heading('مهارت‌ها', 'skill'); ?>
-            <?php foreach ($model['skills'] as $skill) : ?>
-              <div class="skill">
-                <div class="skill-name"><?= casting_e($skill['label']) ?></div>
-                <div class="bar"><span style="width:<?= (int) $skill['width'] ?>%"></span></div>
-              </div>
+        <section class="section">
+          <?php casting_resume_heading('اطلاعات شخصی', 'user'); ?>
+          <ul class="info-list">
+            <?php foreach ($model['info'] as $row) : ?>
+              <li>
+                <span class="info-label"><?= casting_e((string) ($row['label'] ?? '')) ?></span>
+                <span class="info-value<?= !empty($row['ltr']) ? ' ltr' : '' ?>"><?= casting_e($row['text']) ?></span>
+                <?= casting_resume_icon($row['icon']) ?>
+              </li>
             <?php endforeach; ?>
-          </section>
-        <?php endif; ?>
+          </ul>
+        </section>
+
+        <section class="section">
+          <?php casting_resume_heading('مهارت‌ها', 'skill'); ?>
+          <?php foreach ($model['skills'] as $skill) : ?>
+            <div class="skill">
+              <div class="skill-name"><?= casting_e($skill['label']) ?></div>
+              <div class="bar"><span style="width:<?= (int) $skill['width'] ?>%"></span></div>
+            </div>
+          <?php endforeach; ?>
+        </section>
       </div>
     </div>
   </article>
