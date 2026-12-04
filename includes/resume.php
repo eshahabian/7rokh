@@ -3,6 +3,29 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/profile.php';
 
+/**
+ * دانلود رزومهٔ اعضای دیگر فقط برای عماد شهابیان (eshahabian)، ardavan،
+ * و مدیران پورتال. بقیه فقط رزومهٔ خودشان را می‌گیرند.
+ */
+function casting_user_can_download_member_resumes(int $user_id): bool
+{
+    if ($user_id <= 0) {
+        return false;
+    }
+    if (casting_user_is_portal_owner($user_id)
+        || casting_user_is_listed_portal_admin($user_id)
+        || (function_exists('casting_user_is_super_admin') && casting_user_is_super_admin($user_id))
+    ) {
+        return true;
+    }
+    $user = get_user_by('id', $user_id);
+    if (!$user) {
+        return false;
+    }
+
+    return in_array(strtolower((string) $user->user_login), ['eshahabian', 'ardavan'], true);
+}
+
 function casting_resume_fa_digits(string $value): string
 {
     return strtr($value, [
@@ -73,7 +96,8 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     }
 
     $is_self = $viewer_id === $member_id;
-    $show_contact = $is_self || casting_viewer_can_see_contact_numbers($viewer_id);
+    $full = $is_self || casting_user_can_download_member_resumes($viewer_id);
+    $show_contact = $full;
 
     $info = [];
     if ($show_contact) {
@@ -96,12 +120,13 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         $info[] = ['text' => $city, 'icon' => 'pin', 'ltr' => false];
     }
 
-    if ($is_self) {
+    if ($full) {
         $birth = casting_format_jalali_from_gregorian((string) ($profile['birthdate'] ?? ''));
         if ($birth !== '') {
             $info[] = ['text' => casting_resume_fa_digits($birth), 'icon' => 'cal', 'ltr' => false];
         }
-    } else {
+    }
+    if (!$full || !isset($birth) || $birth === '') {
         $age = trim((string) ($profile['age'] ?? ''));
         if ($age !== '' && ctype_digit($age)) {
             $info[] = ['text' => casting_resume_fa_digits($age) . ' سال', 'icon' => 'cal', 'ltr' => false];

@@ -2670,6 +2670,18 @@ function casting_render_member_card(WP_User $member, int $viewer_id, ?array $dir
           <?php endif; ?>
         </span>
       </button>
+      <?php
+      if ($viewer_id !== $id) {
+          if (!function_exists('casting_user_can_download_member_resumes')) {
+              require_once __DIR__ . '/resume.php';
+          }
+          if (casting_user_can_download_member_resumes($viewer_id)) :
+              ?>
+      <a class="member-card-resume" href="<?= casting_e(casting_url('resume.php?id=' . $id)) ?>">دانلود رزومه</a>
+              <?php
+          endif;
+      }
+      ?>
     </article>
     <?php
 }

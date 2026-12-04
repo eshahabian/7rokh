@@ -498,7 +498,16 @@ function casting_render_member_profile_view(int $member_id, int $viewer_id, bool
         }
         casting_render_profile_message_cta($viewer_id, $member_id, (string) $member->display_name, $chat_allow);
         ?>
-        <p class="profile-resume-link"><a class="btn btn-ghost btn-sm" href="<?= casting_e(casting_url('resume.php?id=' . $member_id)) ?>">رزومه</a></p>
+        <?php
+        if (!function_exists('casting_user_can_download_member_resumes')) {
+            require_once __DIR__ . '/resume.php';
+        }
+        if (casting_user_can_download_member_resumes($viewer_id)) :
+            ?>
+        <p class="profile-resume-link"><a class="btn btn-ghost btn-sm" href="<?= casting_e(casting_url('resume.php?id=' . $member_id)) ?>">دانلود رزومه</a></p>
+            <?php
+        endif;
+        ?>
         <div class="block-user-section">
           <?php if ($is_blocked) : ?>
             <form method="post" action="member.php?id=<?= $member_id ?>">

@@ -15,8 +15,13 @@ if ($member_id <= 0) {
     $member_id = $viewer_id;
 }
 
-if (!casting_user_can_view_member_profile($viewer_id, $member_id)) {
-    casting_set_flash('error', 'این رزومه قابل مشاهده نیست.');
+$is_self = $viewer_id === $member_id;
+if (!$is_self && !casting_user_can_download_member_resumes($viewer_id)) {
+    casting_set_flash('error', 'دانلود رزومهٔ اعضای دیگر فقط برای مدیران پورتال است.');
+    casting_redirect('panel.php');
+}
+if (!$is_self && !get_user_by('id', $member_id)) {
+    casting_set_flash('error', 'این کاربر پیدا نشد.');
     casting_redirect('search-users.php');
 }
 

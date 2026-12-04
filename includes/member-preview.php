@@ -320,7 +320,19 @@ function casting_render_member_preview_panel(int $member_id, int $viewer_id): vo
         <?php if ($can_follow) : ?>
           <?php casting_render_follow_button($viewer_id, $member_id, 'member-preview-btn member-preview-btn--follow'); ?>
         <?php endif; ?>
-        <?php if ($viewer_id !== $member_id) : ?>
+        <?php
+        if ($viewer_id !== $member_id) {
+            if (!function_exists('casting_user_can_download_member_resumes')) {
+                require_once __DIR__ . '/resume.php';
+            }
+            if (casting_user_can_download_member_resumes($viewer_id)) :
+                ?>
+          <a class="btn member-preview-btn" href="<?= casting_e(casting_url('resume.php?id=' . $member_id)) ?>">دانلود رزومه</a>
+                <?php
+            endif;
+        }
+        if ($viewer_id !== $member_id) :
+            ?>
           <?php if (!empty($chat_open['ok']) && !empty($chat_ok)) : ?>
             <a class="btn member-preview-btn member-preview-btn--interest" href="chat.php?with=<?= (int) $member_id ?>">پیام به این کاربر</a>
           <?php elseif (!empty($chat_open['ok']) && function_exists('casting_user_requires_premium_for_dm') && casting_user_requires_premium_for_dm($viewer_id)) : ?>
