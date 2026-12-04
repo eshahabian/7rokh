@@ -498,6 +498,7 @@ function casting_render_member_profile_view(int $member_id, int $viewer_id, bool
         }
         casting_render_profile_message_cta($viewer_id, $member_id, (string) $member->display_name, $chat_allow);
         ?>
+        <p class="profile-resume-link"><a class="btn btn-ghost btn-sm" href="<?= casting_e(casting_url('resume.php?id=' . $member_id)) ?>">رزومه</a></p>
         <div class="block-user-section">
           <?php if ($is_blocked) : ?>
             <form method="post" action="member.php?id=<?= $member_id ?>">
@@ -517,6 +518,7 @@ function casting_render_member_profile_view(int $member_id, int $viewer_id, bool
           <a class="btn btn-primary" href="profile-photo.php"><?= $actor_photos ? 'ویرایش عکس‌ها' : 'ویرایش عکس پروفایل' ?></a>
           <?php endif; ?>
           <a class="btn btn-ghost" href="#edit-profile">ویرایش اطلاعات</a>
+          <a class="btn btn-ghost" href="<?= casting_e(casting_url('resume.php')) ?>">خروجی رزومه</a>
         </div>
         <?php casting_render_premium_account_links('cta-row profile-panel-actions profile-premium-links'); ?>
       <?php endif; ?>

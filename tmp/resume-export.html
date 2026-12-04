@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>نمونه رزومه ۷رخ</title>
+  <style>
+    @font-face {
+      font-family: Vazir;
+      src: url("../assets/fonts/Vazirmatn-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Vazir;
+      src: url("../assets/fonts/Vazirmatn-Medium.woff2") format("woff2");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Vazir;
+      src: url("../assets/fonts/Vazirmatn-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Vazir;
+      src: url("../assets/fonts/Vazirmatn-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Shoor;
+      src: url("../assets/fonts/Shoor-SemiBold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: #2a2622;
+      font-family: Vazir, Tahoma, sans-serif;
+      color: #1c1814;
+      direction: ltr;
+      align-items: flex-start;
+      padding: 16px 0 48px 12px;
+    }
+    .wrap {
+      width: 440px;
+      margin: 0 0 28px;
+      direction: rtl;
+    }
+    .fit {
+      width: 440px;
+      height: 623px;
+      position: relative;
+      overflow: hidden;
+      background: #f7f3ec;
+    }
+    .preview-label {
+      color: #f0e6d6;
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 10px;
+    }
+    .preview-note {
+      color: #cbbfae;
+      font-size: 12px;
+      line-height: 1.7;
+      margin: 0 0 12px;
+    }
+
+    .sheet {
+      width: 794px;
+      height: 1123px;
+      background: #f7f3ec;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform: scale(0.5542);
+      transform-origin: top left;
+    }
+    .topbar {
+      height: 64px;
+      background: #171410;
+      color: #f6f1e7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 28px;
+      border-bottom: 3px solid #c6a15a;
+      flex: none;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .brand-mark {
+      font-family: Shoor, Vazir, Tahoma, sans-serif;
+      font-size: 30px;
+      line-height: 1;
+      color: #e8c98a;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: rgba(246, 241, 231, 0.72);
+    }
+    .topbar-side {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      direction: ltr;
+    }
+    .header-emblem {
+      display: block;
+      height: 48px;
+      width: 48px;
+      max-height: 48px;
+      min-height: 0;
+      object-fit: contain;
+      object-position: center;
+      flex: 0 0 48px;
+      align-self: center;
+    }
+    .doc-kind {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #e8c98a;
+    }
+    .body {
+      flex: 1;
+      min-height: 0;
+      padding: 20px 26px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hero {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+    }
+    .photos { width: 168px; flex: none; }
+    .frame {
+      position: relative;
+      background: #fff;
+      border: 1px solid #c6a15a;
+      padding: 3px;
+      line-height: 0;
+    }
+    .frame svg, .frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .mainshot { height: 214px; }
+    .subrow {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .subshot { flex: 1; height: 100px; }
+    .shot-tag {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      background: rgba(23, 20, 16, 0.78);
+      color: #f6f1e7;
+      font-size: 9px;
+      font-weight: 600;
+      line-height: 1.4;
+      padding: 1px 5px;
+    }
+    .identity { flex: 1; min-width: 0; padding-top: 2px; }
+    .name {
+      margin: 0;
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .roles {
+      margin: 6px 0 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #7a572c;
+    }
+    .place {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: #5e564c;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid #e0d0b6;
+      background: #f3eadc;
+      color: #5c431f;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+      padding: 4px 9px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #2f7d4a;
+      flex: none;
+    }
+    .meta-line {
+      margin: 14px 0 0;
+      font-size: 13px;
+      color: #3c342c;
+      line-height: 1.8;
+    }
+    .meta-line b { font-weight: 600; color: #7a572c; }
+
+    .block-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #6e4e24;
+    }
+    .block-title::before {
+      content: "";
+      width: 16px;
+      height: 2px;
+      background: #c6a15a;
+      flex: none;
+    }
+    .specs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid #e5d9c8;
+    }
+    .spec {
+      padding: 7px 10px 8px;
+      border-inline-start: 1px solid #e5d9c8;
+      border-top: 1px solid #e5d9c8;
+    }
+    .spec:nth-child(-n + 4) { border-top: 0; }
+    .spec:nth-child(4n + 1) { border-inline-start: 0; }
+    .spec .k {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      color: #8a6840;
+      margin-bottom: 2px;
+    }
+    .spec .v {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 214px;
+      gap: 22px;
+      align-items: start;
+    }
+    .bio {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.85;
+      color: #2a241e;
+    }
+    .section { margin-top: 13px; }
+    .section:first-child { margin-top: 0; }
+    .rows { margin: 0; padding: 0; list-style: none; }
+    .rows li {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px dotted #e3d6c4;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .rows .tag {
+      flex: none;
+      color: #8a6230;
+      font-weight: 700;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    .rows .grow { flex: 1; font-weight: 600; }
+    .rows .aside {
+      flex: none;
+      color: #6d645b;
+      font-size: 11.5px;
+    }
+    .side .section { margin-top: 14px; }
+    .side .section:first-child { margin-top: 0; }
+    .contact { margin: 0; padding: 0; list-style: none; }
+    .contact li { padding: 4px 0 6px; }
+    .contact .k {
+      display: block;
+      font-size: 10px;
+      color: #8a6840;
+      font-weight: 500;
+    }
+    .contact .v {
+      display: block;
+      margin-top: 1px;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.5;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      padding: 3px 8px;
+      background: #f3eadc;
+      color: #3d342c;
+    }
+    .plain {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.7;
+      font-weight: 600;
+    }
+    .foot {
+      height: 40px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 26px;
+      border-top: 1px solid #e5d9c8;
+      color: #6d645b;
+      font-size: 10.5px;
+    }
+    .ltr { direction: ltr; unicode-bidi: isolate; }
+    body.export {
+      padding: 0 !important;
+      margin: 0 !important;
+      background: #f7f3ec !important;
+      direction: rtl !important;
+    }
+    body.export .preview-label,
+    body.export .preview-note { display: none !important; }
+    body.export .wrap {
+      width: 794px !important;
+      margin: 0 !important;
+    }
+    body.export .fit {
+      width: 794px !important;
+      height: 1123px !important;
+      overflow: visible !important;
+      position: static !important;
+    }
+    body.export .sheet {
+      position: static !important;
+      transform: none !important;
+      top: auto !important;
+      left: auto !important;
+    }
+    body.export.only-actor .wrap-crew,
+    body.export.only-crew .wrap-actor { display: none !important; }
+  </style>
+</head>
+<body>
+  <script>
+    document.body.classList.add("export");
+    document.body.classList.add(location.hash === "#crew" ? "only-crew" : "only-actor");
+  </script>
+  <div class="wrap wrap-actor">
+    <p class="preview-label">نمونهٔ ۱ — بازیگر</p>
+    <p class="preview-note">داده ساختگی است. در رزومهٔ واقعی فقط بخش‌هایی می‌آید که در پروفایل پر شده باشد.</p>
+    <div class="fit fit-actor">
+    <article class="sheet sheet-actor">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">۷رخ</span>
+          <span class="brand-sub">سامانه ارتباط هنرمندان</span>
+        </div>
+        <div class="topbar-side">
+          <img class="header-emblem" src="logo.png" alt="نشان ۷رخ">
+          <span class="doc-kind">رزومه هنری</span>
+        </div>
+      </header>
+      <div class="body">
+        <div class="hero">
+          <div class="photos">
+            <div class="frame mainshot">
+              <img src="resume-closeup.jpg" alt="کلوزآپ">
+              <span class="shot-tag">کلوزآپ</span>
+            </div>
+            <div class="subrow">
+              <div class="frame subshot">
+                <img src="resume-medium.jpg" alt="مدیوم" style="object-position:center 20%">
+                <span class="shot-tag">مدیوم</span>
+              </div>
+              <div class="frame subshot">
+                <img src="resume-long.jpg" alt="تمام‌قد" style="object-position:center center">
+                <span class="shot-tag">تمام‌قد</span>
+              </div>
+            </div>
+          </div>
+          <div class="identity">
+            <h1 class="name">نیلوفر کیانی</h1>
+            <p class="roles">بازیگر سینما · بازیگر تلویزیون</p>
+            <p class="place">تهران · استان تهران</p>
+            <div class="pills">
+              <span class="pill"><span class="dot"></span>آزاد برای پروژه</span>
+              <span class="pill">عضویت <bdi class="ltr">H-000128</bdi></span>
+              <span class="pill">پروانه فعالیت دارد</span>
+            </div>
+            <section class="section" style="margin-top:14px">
+              <h2 class="block-title">معرفی</h2>
+              <p class="bio">بازیگر سینما و تلویزیون، با دوازده سال تجربه در نقش اول و مکمل. تمرکز بر درام معاصر و کاراکترهای چندلایه. آماده همکاری در پروژه سینمایی، سریال و تئاتر.</p>
+            </section>
+          </div>
+        </div>
+
+        <section>
+          <h2 class="block-title">مشخصات ظاهری</h2>
+          <div class="specs">
+            <div class="spec"><span class="k">سن</span><span class="v">۳۲ سال</span></div>
+            <div class="spec"><span class="k">قد</span><span class="v">۱۶۸ سانتی‌متر</span></div>
+            <div class="spec"><span class="k">وزن</span><span class="v">۵۶ کیلوگرم</span></div>
+            <div class="spec"><span class="k">جنسیت</span><span class="v">زن</span></div>
+            <div class="spec"><span class="k">رنگ چشم</span><span class="v">عسلی</span></div>
+            <div class="spec"><span class="k">رنگ مو</span><span class="v">قهوه‌ای</span></div>
+            <div class="spec"><span class="k">رنگ پوست</span><span class="v">سبزه</span></div>
+            <div class="spec"><span class="k">لهجه</span><span class="v">تهرانی</span></div>
+            <div class="spec"><span class="k">سن ظاهری</span><span class="v">۳۰ تا ۳۵</span></div>
+            <div class="spec"><span class="k">سلامت</span><span class="v">سالم</span></div>
+            <div class="spec"><span class="k">سابقه</span><span class="v">۱۲ سال</span></div>
+            <div class="spec"><span class="k">آمادگی</span><span class="v">آزاد</span></div>
+          </div>
+        </section>
+
+        <div class="cols">
+          <div>
+            <section class="section">
+              <h2 class="block-title">سوابق بازیگری</h2>
+              <ul class="rows">
+                <li><span class="tag">فیلم</span><span class="grow">کوچه انار</span></li>
+                <li><span class="tag">فیلم</span><span class="grow">نور زمستانی</span></li>
+                <li><span class="tag">فیلم</span><span class="grow">صدای دوم</span></li>
+                <li><span class="tag">تئاتر</span><span class="grow">باغ بی‌حصار</span></li>
+                <li><span class="tag">تئاتر</span><span class="grow">آخرین تمرین</span></li>
+                <li><span class="tag">تئاتر</span><span class="grow">مسافران</span></li>
+              </ul>
+            </section>
+            <section class="section">
+              <h2 class="block-title">جوایز و افتخارات</h2>
+              <ul class="rows">
+                <li><span class="tag">۱۴۰۲</span><span class="grow">سیمرغ بلورین بهترین بازیگر نقش مکمل زن، جشنواره فیلم فجر</span></li>
+                <li><span class="tag">۱۴۰۰</span><span class="grow">جایزه بازیگری، جشنواره فیلم کوتاه تهران</span></li>
+              </ul>
+            </section>
+            <section class="section">
+              <h2 class="block-title">تحصیلات</h2>
+              <ul class="rows">
+                <li><span class="tag">فوق‌لیسانس</span><span class="grow">دانشگاه سوره</span></li>
+                <li><span class="tag">لیسانس</span><span class="grow">دانشگاه هنر تهران</span></li>
+              </ul>
+            </section>
+          </div>
+          <aside class="side">
+            <section class="section">
+              <h2 class="block-title">ارتباط</h2>
+              <ul class="contact">
+                <li><span class="k">موبایل</span><span class="v ltr">09121234567</span></li>
+                <li><span class="k">ایمیل</span><span class="v ltr">niloufar.kiani@email.com</span></li>
+                <li><span class="k">صفحه در ۷رخ</span><span class="v ltr">7rokh.ir/member.php?id=128</span></li>
+              </ul>
+            </section>
+            <section class="section">
+              <h2 class="block-title">تشکل‌های هنری</h2>
+              <p class="plain">خانه سینما، صندوق اعتبار هنر</p>
+            </section>
+            <section class="section">
+              <h2 class="block-title">مهارت‌ها</h2>
+              <div class="chips">
+                <span class="chip">اسب‌سواری</span>
+                <span class="chip">شنا</span>
+                <span class="chip">رقص</span>
+                <span class="chip">رانندگی حرفه‌ای</span>
+              </div>
+            </section>
+            <section class="section">
+              <h2 class="block-title">زبان‌ها</h2>
+              <ul class="rows">
+                <li><span class="grow">انگلیسی</span><span class="aside">پیشرفته</span></li>
+                <li><span class="grow">فرانسوی</span><span class="aside">متوسط</span></li>
+                <li><span class="grow">ترکی آذری</span><span class="aside">زبان مادری</span></li>
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="foot">
+        <span>ساخته‌شده از پروفایل ثبت‌شده در ۷رخ</span>
+        <span class="ltr">7rokh.ir · 10 Azar 1405 · H-000128</span>
+      </footer>
+    </article>
+    </div>
+  </div>
+
+  <div class="wrap wrap-crew">
+    <p class="preview-label">نمونهٔ ۲ — کارگردان و بقیهٔ نقش‌ها</p>
+    <p class="preview-note">همان برگه، بدون قد و وزن و رنگ چشم. اگر کسی هم بازی کند و هم کارگردانی، هر دو فهرست آثار در همین قالب می‌آید.</p>
+    <div class="fit fit-crew">
+    <article class="sheet sheet-crew">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">۷رخ</span>
+          <span class="brand-sub">سامانه ارتباط هنرمندان</span>
+        </div>
+        <div class="topbar-side">
+          <img class="header-emblem" src="logo.png" alt="نشان ۷رخ">
+          <span class="doc-kind">رزومه هنری</span>
+        </div>
+      </header>
+      <div class="body">
+        <div class="hero">
+          <div class="photos">
+            <div class="frame" style="height:248px">
+              <img src="resume-director.jpg" alt="عکس پروفایل">
+              <span class="shot-tag">عکس پروفایل</span>
+            </div>
+          </div>
+          <div class="identity">
+            <h1 class="name">کامران هدایت</h1>
+            <p class="roles">کارگردان سینما · کارگردان فیلم کوتاه</p>
+            <p class="place">تهران · استان تهران</p>
+            <div class="pills">
+              <span class="pill">شماره عضویت <span class="ltr">K-000042</span></span>
+              <span class="pill">پروانه فعالیت دارد</span>
+            </div>
+            <p class="meta-line"><b>سن</b> ۴۴ سال · <b>جنسیت</b> مرد · <b>سابقه</b> ۱۸ سال</p>
+            <section class="section" style="margin-top:18px">
+              <h2 class="block-title">معرفی</h2>
+              <p class="bio">کارگردان سینما و فیلم کوتاه، با هجده سال تجربه در فیلم داستانی و همکاری با تهیه‌کنندگان مستقل. تمرکز بر درام واقع‌گرا و کار با بازیگر.</p>
+            </section>
+          </div>
+        </div>
+
+        <div class="cols">
+          <div>
+            <section class="section">
+              <h2 class="block-title">آثار</h2>
+              <ul class="rows">
+                <li><span class="tag">فیلم</span><span class="grow">کویر خاموش</span></li>
+                <li><span class="tag">فیلم</span><span class="grow">نامه ناتمام</span></li>
+                <li><span class="tag">فیلم</span><span class="grow">خط باران</span></li>
+                <li><span class="tag">تئاتر</span><span class="grow">خانه پدری</span></li>
+              </ul>
+            </section>
+            <section class="section">
+              <h2 class="block-title">سوابق کاری</h2>
+              <p class="bio">ساخت چهار فیلم کوتاه مستقل و دو تئاتر صحنه‌ای. همکاری به‌عنوان دستیار کارگردان در پروژه‌های سینمایی، پیش از کارگردانی فیلم اول.</p>
+            </section>
+            <section class="section">
+              <h2 class="block-title">جوایز و افتخارات</h2>
+              <ul class="rows">
+                <li><span class="tag">۱۴۰۱</span><span class="grow">جایزه ویژه هیئت داوران، جشنواره فیلم کوتاه تهران</span></li>
+                <li><span class="tag">۱۳۹۸</span><span class="grow">بهترین کارگردانی، جشنواره منطقه‌ای سینمای جوان</span></li>
+              </ul>
+            </section>
+            <section class="section">
+              <h2 class="block-title">تحصیلات</h2>
+              <ul class="rows">
+                <li><span class="tag">فوق‌لیسانس</span><span class="grow">دانشگاه تهران</span></li>
+                <li><span class="tag">لیسانس</span><span class="grow">دانشگاه هنر</span></li>
+              </ul>
+            </section>
+          </div>
+          <aside class="side">
+            <section class="section">
+              <h2 class="block-title">ارتباط</h2>
+              <ul class="contact">
+                <li><span class="k">موبایل</span><span class="v ltr">09351234567</span></li>
+                <li><span class="k">ایمیل</span><span class="v ltr">kamran.hedayat@email.com</span></li>
+                <li><span class="k">صفحه در ۷رخ</span><span class="v ltr">7rokh.ir/member.php?id=42</span></li>
+              </ul>
+            </section>
+            <section class="section">
+              <h2 class="block-title">تشکل‌های هنری</h2>
+              <p class="plain">خانه سینما</p>
+            </section>
+            <section class="section">
+              <h2 class="block-title">زبان‌ها</h2>
+              <ul class="rows">
+                <li><span class="grow">انگلیسی</span><span class="aside">پیشرفته</span></li>
+                <li><span class="grow">عربی</span><span class="aside">متوسط</span></li>
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </div>
+      <footer class="foot">
+        <span>ساخته‌شده از پروفایل ثبت‌شده در ۷رخ</span>
+        <span class="ltr">7rokh.ir · 10 Azar 1405 · K-000042</span>
+      </footer>
+    </article>
+    </div>
+  </div>
+</body>
+</html>

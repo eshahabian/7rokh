@@ -139,6 +139,7 @@ casting_render_panel_completion_card($profile, $user_id);
 
     <div class="ig-profile-actions">
       <a class="btn btn-primary" href="<?= casting_e(casting_url('edit-profile.php')) ?>">ویرایش پروفایل</a>
+      <a class="btn btn-ghost" href="<?= casting_e(casting_url('resume.php')) ?>">خروجی رزومه</a>
       <a class="btn btn-ghost ig-profile-action-badge" href="<?= casting_e(casting_url('chat.php')) ?>">
         پیام‌ها
         <?php if ($unread_messages > 0) : ?>

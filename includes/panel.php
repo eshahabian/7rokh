@@ -23,6 +23,7 @@ function casting_panel_nav_groups(): array
             'items' => [
                 ['key' => 'home',     'label' => 'صفحه اصلی',                'href' => 'home.php'],
                 ['key' => 'panel',    'label' => 'پروفایل من',                'href' => 'panel.php'],
+                ['key' => 'resume',   'label' => 'رزومه',                    'href' => 'resume.php'],
                 ['key' => 'messages', 'label' => 'پیام‌ها',                   'href' => 'chat.php'],
                 ['key' => 'search',   'label' => 'جستجوی کاربران',           'href' => 'search-users.php'],
                 ['key' => 'newest',   'label' => 'جدیدترین کاربران',         'href' => 'newest-users.php'],
