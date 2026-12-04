@@ -58,6 +58,7 @@ function casting_resume_icon(string $name): string
         'phone' => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M11 18h2"/></svg>',
         'pin' => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.1"/></svg>',
         'cal' => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3.5V7M16 3.5V7M3.5 10h17"/></svg>',
+        'video' => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg>',
         'skill' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.2"/></svg>',
     ];
 
@@ -124,16 +125,8 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     $provinces = casting_province_labels();
     $province = trim((string) ($provinces[(string) ($profile['province'] ?? '')] ?? ''));
     $city = trim((string) ($profile['city'] ?? ''));
-    if ($city !== '' && $province !== '' && $city !== $province) {
-        $place = $city . '، ' . $province;
-    } else {
-        $place = $city !== '' ? $city : $province;
-    }
-    $push_info('شهر', $place, 'pin', false);
-    $residence = trim((string) ($profile['residence'] ?? ''));
-    if ($residence !== '' && $residence !== $city && $residence !== $place) {
-        $push_info('محل سکونت', $residence, 'pin', false);
-    }
+    $push_info('استان', $province, 'pin', false);
+    $push_info('شهر', $city, 'pin', false);
 
     $birth = '';
     if ($full) {
@@ -142,19 +135,20 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
             $birth = casting_resume_fa_digits($birth);
         }
     }
-    if ($birth === '') {
-        $age = trim((string) ($profile['age'] ?? ''));
-        if ($age !== '' && ctype_digit($age)) {
-            $birth = casting_resume_fa_digits($age) . ' سال';
-        }
-    }
     $push_info('تاریخ تولد', $birth, 'cal', false);
+    $age = trim((string) ($profile['age'] ?? ''));
+    $push_info('سن', ($age !== '' && ctype_digit($age)) ? casting_resume_fa_digits($age) . ' سال' : '', 'cal', false);
 
     $years = trim((string) ($profile['experience'] ?? ''));
     $years_text = ($years !== '' && ctype_digit($years) && (int) $years > 0)
         ? casting_resume_fa_digits($years) . ' سال'
         : '';
     $push_info('سابقه', $years_text, 'work', false);
+    $video = trim((string) ($profile['video_url'] ?? ''));
+    if ($video === '') {
+        $video = trim((string) ($profile['video_file_url'] ?? ''));
+    }
+    $push_info('ویدیو', $video, 'video', $video !== '');
 
     $education = [];
     $degrees = casting_education_degree_labels();
@@ -164,11 +158,9 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
             'meta'  => (string) $item['university'],
         ];
     }
-    if ($education === []) {
-        $note = trim((string) ($profile['education'] ?? ''));
-        if ($note !== '') {
-            $education[] = ['title' => $note, 'meta' => ''];
-        }
+    $education_note = trim((string) ($profile['education'] ?? ''));
+    if ($education_note !== '') {
+        $education[] = ['title' => $education_note, 'meta' => ''];
     }
 
     $works = [];
@@ -225,31 +217,17 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         $skills[] = ['label' => $other, 'width' => 100];
     }
 
+    $language_bits = [];
     $levels = casting_language_level_labels();
-    $level_width = [
-        'basic'        => 48,
-        'intermediate' => 66,
-        'advanced'     => 84,
-        'native'       => 96,
-    ];
     foreach (casting_normalize_language_items($profile['language_items'] ?? []) as $lang) {
         $label = (string) $lang['name'];
         $level = (string) ($levels[$lang['level']] ?? '');
         if ($level !== '') {
-            $label .= '، ' . $level;
+            $label .= ' (' . $level . ')';
         }
-        $skills[] = [
-            'label' => $label,
-            'width' => $level_width[$lang['level']] ?? 70,
-        ];
-    }
-
-    $accent = casting_format_accent_display(
-        (string) ($profile['accent'] ?? ''),
-        (string) ($profile['accent_other'] ?? '')
-    );
-    if ($accent !== '') {
-        $skills[] = ['label' => 'لهجه ' . $accent, 'width' => 88];
+        if ($label !== '') {
+            $language_bits[] = $label;
+        }
     }
     if ($skills === []) {
         $legacy = trim((string) ($profile['skills'] ?? ''));
@@ -279,11 +257,16 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
     $push_fact('رنگ چشم', (string) (casting_eye_color_labels()[(string) ($profile['eye_color'] ?? '')] ?? ''));
     $push_fact('رنگ مو', (string) (casting_hair_color_labels()[(string) ($profile['hair_color'] ?? '')] ?? ''));
     $push_fact('رنگ پوست', (string) (casting_look_labels()[(string) ($profile['look'] ?? '')] ?? ''));
+    $accent = casting_format_accent_display(
+        (string) ($profile['accent'] ?? ''),
+        (string) ($profile['accent_other'] ?? '')
+    );
+    $push_fact('لهجه', $accent);
     $age_ranges = casting_age_range_options();
     $age_key = (string) ($profile['apparent_age_range'] ?? '');
-    if ($age_key !== '' && isset($age_ranges[$age_key]['label'])) {
-        $push_fact('سن ظاهری', (string) $age_ranges[$age_key]['label']);
-    }
+    $apparent = ($age_key !== '' && isset($age_ranges[$age_key]['label'])) ? (string) $age_ranges[$age_key]['label'] : '';
+    $push_fact('رده سنی ظاهری', $apparent);
+    $push_fact('زبان', implode('، ', $language_bits));
     $push_fact('آمادگی', (string) (casting_availability_labels()[(string) ($profile['availability'] ?? '')] ?? ''));
     $license_key = (string) ($profile['activity_license'] ?? '');
     $license_text = $license_key === 'yes' ? 'دارد' : ($license_key === 'no' ? 'ندارد' : '');
