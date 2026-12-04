@@ -373,12 +373,20 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     @font-face { font-family: Vazir; src: url("<?= $font('Vazirmatn-Medium.woff2') ?>") format("woff2"); font-weight: 500; font-display: swap; }
     @font-face { font-family: Vazir; src: url("<?= $font('Vazirmatn-SemiBold.woff2') ?>") format("woff2"); font-weight: 600; font-display: swap; }
     @font-face { font-family: Vazir; src: url("<?= $font('Vazirmatn-Bold.woff2') ?>") format("woff2"); font-weight: 700; font-display: swap; }
+    :root {
+      --bg-page: #F8F9FA;
+      --color-ink: #2B2D42;
+      --color-muted: #5C6270;
+      --color-accent-blue: #9FB8DC;
+      --color-accent-sage: #A9D3C7;
+      --color-accent-rose: #C9979E;
+    }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; }
     body {
-      background: #e4ddd2;
+      background: #e8eaee;
       font-family: Vazir, Tahoma, sans-serif;
-      color: #243044;
+      color: var(--color-ink);
       padding: 18px 12px 40px;
     }
     .toolbar {
@@ -411,101 +419,139 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       max-width: 100%;
       min-height: 297mm;
       margin: 0 auto;
-      background: #fff;
+      background: var(--bg-page);
       position: relative;
       overflow: hidden;
-      box-shadow: 0 16px 44px rgba(40, 32, 24, 0.16);
+      overflow-x: clip;
+      box-shadow: 0 16px 44px rgba(43, 45, 66, 0.08);
     }
-    .blob { position: absolute; pointer-events: none; z-index: 0; }
-    .blob-tl { top: -28px; left: -36px; width: 268px; height: 214px; }
-    .blob-right { right: -8px; bottom: -20px; width: 210px; height: 520px; }
+    .accent { position: absolute; pointer-events: none; }
+    .accent-blue {
+      top: -18px;
+      right: -36px;
+      width: 340px;
+      height: 300px;
+      z-index: 0;
+    }
+    .accent-rose {
+      left: -48px;
+      bottom: -36px;
+      width: 280px;
+      height: 230px;
+      z-index: 0;
+    }
+    .wave-rail {
+      position: absolute;
+      top: 228px;
+      right: 8px;
+      width: 26px;
+      height: calc(100% - 280px);
+      z-index: 1;
+      pointer-events: none;
+      color: var(--color-accent-blue);
+    }
     .header {
       position: relative;
-      z-index: 1;
+      z-index: 2;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 26px 28px 4px 26px;
+      gap: 18px;
+      min-height: 300px;
+      padding: 48px 252px 18px 28px;
     }
-    .who { display: flex; align-items: center; gap: 16px; min-width: 0; }
-    .avatar-ring {
-      width: 132px;
-      height: 132px;
-      flex: none;
-      border-radius: 50%;
-      padding: 5px;
-      border: 1.5px solid #c5ddd8;
-      background: #fff;
+    .portrait {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 240px;
+      height: 280px;
+      z-index: 2;
+      filter: drop-shadow(0 14px 22px rgba(43, 45, 66, 0.16));
     }
-    .avatar-ring img, .avatar-fallback {
+    .portrait img, .avatar-fallback {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 18%;
+      clip-path: url(#resume-portrait-clip);
+      -webkit-clip-path: url(#resume-portrait-clip);
+    }
+    .portrait-stroke {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .avatar-fallback {
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      object-fit: cover;
-      object-position: center 15%;
+      background: #e7ebf0;
+      color: var(--color-ink);
+      font-size: 48px;
+      font-weight: 700;
     }
-    .avatar-fallback { background: #e7eef0; color: #1d2744; font-size: 42px; font-weight: 700; }
-    .identity { text-align: center; min-width: 0; max-width: 280px; }
-    .name { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.25; color: #1d2744; }
-    .role { margin: 2px 0 0; font-size: 15px; font-weight: 500; line-height: 1.6; color: #8b939e; }
+    .identity { text-align: right; min-width: 0; }
+    .name { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.25; color: var(--color-ink); }
+    .role { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.6; color: var(--color-muted); }
     .logo {
-      width: 78px;
-      height: 78px;
+      width: 72px;
+      height: 72px;
       flex: none;
       object-fit: cover;
       border-radius: 10px;
       background: #000;
       position: relative;
       z-index: 2;
-      box-shadow: 0 0 0 4px #fff;
+      box-shadow: 0 0 0 4px var(--bg-page);
     }
     .columns {
       position: relative;
       z-index: 1;
       display: grid;
-      grid-template-columns: 1.28fr 0.86fr;
+      grid-template-columns: 1.38fr 0.74fr;
       direction: rtl;
-      gap: 26px;
-      padding: 22px 34px 36px 30px;
+      gap: 34px;
+      padding: 6px 42px 56px 28px;
       align-items: start;
     }
     .col-main, .col-side { direction: rtl; min-width: 0; }
-    .section { margin: 0 0 18px; break-inside: avoid; }
+    .section { margin: 0 0 28px; break-inside: avoid; }
     .section:last-child { margin-bottom: 0; }
     h2 {
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      gap: 7px;
-      margin: 0 0 8px;
+      gap: 8px;
+      margin: 0 0 12px;
       font-size: 15.5px;
       font-weight: 700;
-      color: #1a1a1a;
+      color: var(--color-ink);
       line-height: 1.3;
     }
-    h2 svg { flex: none; color: #7d8f8c; }
+    h2 svg { flex: none; color: var(--color-muted); }
     .prose, .note {
       margin: 0;
-      font-size: 12.2px;
+      font-size: 12.4px;
       line-height: 1.95;
-      color: #3e4a58;
+      color: var(--color-muted);
       text-align: justify;
     }
     .edu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
     .entry { margin: 0 0 12px; }
     .entry:last-child { margin-bottom: 0; }
-    .entry h3 { margin: 0; font-size: 13px; font-weight: 700; color: #1a1a1a; line-height: 1.5; }
+    .entry h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--color-ink); line-height: 1.5; }
     .dot {
       display: inline-block;
       width: 6px;
       height: 6px;
       margin-left: 6px;
       border-radius: 50%;
-      background: #9aa3ab;
+      background: var(--color-accent-blue);
       vertical-align: middle;
       position: relative;
       top: -1px;
@@ -515,9 +561,8 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       padding-right: 14px;
       font-size: 11.5px;
       line-height: 1.55;
-      color: #66717c;
+      color: var(--color-muted);
     }
-    .entry .when { color: #8b939e; }
     .info-list { list-style: none; margin: 0; padding: 0; }
     .info-list li {
       display: flex;
@@ -527,31 +572,34 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       margin: 0 0 7px;
       font-size: 12.4px;
       line-height: 1.4;
-      color: #3a4654;
+      color: var(--color-ink);
     }
-    .info-list svg { flex: none; color: #6f8f88; }
-    .info-list .info-label { color: #8b939e; }
-    .info-list .info-value { color: #3a4654; }
+    .info-list svg { flex: none; color: var(--color-accent-blue); }
+    .info-list .info-label { color: var(--color-muted); }
+    .info-list .info-value { color: var(--color-ink); }
     .info-list .info-value:empty { display: none; }
     .info-list .ltr { direction: ltr; unicode-bidi: isolate; }
-    .skill { margin: 0 0 8px; }
-    .skill-name { margin: 0 0 3px; font-size: 12px; line-height: 1.35; color: #3a4654; text-align: right; }
+    .skill-list { display: grid; gap: 14px; }
+    .skill { margin: 0; }
+    .skill-name { margin: 0 0 6px; font-size: 12.4px; line-height: 1.4; color: var(--color-ink); text-align: right; }
     .bar {
-      height: 7px;
-      background: #e6e6e6;
-      border-radius: 1px;
-      overflow: hidden;
-      display: flex;
-      direction: ltr;
-      justify-content: flex-end;
+      height: 0;
+      background: none;
+      border: 0;
+      border-bottom: 2px solid var(--color-accent-blue);
+      border-radius: 0;
+      overflow: visible;
     }
-    .bar span { display: block; height: 100%; flex: none; background: #17884a; }
+    .bar span { display: none; }
+    .skill:nth-child(3n+2) .bar { border-bottom-color: var(--color-accent-sage); }
+    .skill:nth-child(3n+3) .bar { border-bottom-color: var(--color-accent-rose); }
     @media (max-width: 760px) {
-      .columns { grid-template-columns: 1fr; padding: 16px; }
-      .header { padding: 18px 16px 0; }
+      .columns { grid-template-columns: 1fr; padding: 8px 16px 36px; }
+      .header { min-height: 0; padding: 196px 16px 8px; }
+      .portrait { width: 168px; height: 196px; }
       .name { font-size: 26px; }
-      .avatar-ring { width: 96px; height: 96px; }
-      .logo { width: 64px; height: 64px; }
+      .logo { width: 56px; height: 56px; }
+      .wave-rail { display: none; }
     }
     @media print {
       body, .sheet, .name, .role, .prose, .note, h2, h3, .meta, .when, .skill-name, .info-list li {
@@ -573,13 +621,15 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       }
       .columns {
         display: grid !important;
-        grid-template-columns: 1.28fr 0.86fr !important;
+        grid-template-columns: 1.38fr 0.74fr !important;
         direction: rtl;
+        padding: 6px 42px 56px 28px;
       }
-      .header { padding: 26px 28px 4px 26px; }
+      .header { min-height: 300px; padding: 48px 252px 18px 28px; }
+      .portrait { width: 240px; height: 280px; }
       .name { font-size: 32px; }
-      .avatar-ring { width: 132px; height: 132px; }
-      .logo { width: 78px; height: 78px; }
+      .logo { width: 72px; height: 72px; }
+      .wave-rail { display: block; }
       @page { size: A4; margin: 12mm; }
     }
   </style>
@@ -597,46 +647,45 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
   </div>
 
   <article class="sheet">
-    <svg class="blob blob-tl" viewBox="0 0 320 260" aria-hidden="true">
-      <path fill="#8ed3c9" d="M0 0h236c-8 26 22 48 4 86-16 34 18 52-6 92-26 42-84 28-124 58-22 16-52 10-74 24C20 236 0 196 0 150V0z"/>
+    <svg width="0" height="0" aria-hidden="true">
+      <defs>
+        <clipPath id="resume-portrait-clip" clipPathUnits="objectBoundingBox">
+          <path d="M1 0 H0.325 C0.15 0.043 0.042 0.193 0.108 0.364 C0.025 0.521 0.142 0.657 0.075 0.821 C0.167 0.957 0.408 1 0.625 0.95 C0.85 0.893 1 0.764 1 0.579 Z"/>
+        </clipPath>
+      </defs>
     </svg>
-    <svg class="blob blob-right" viewBox="0 0 210 740" aria-hidden="true">
-      <path fill="#b9d4f6" d="M210 40c-70 18-36 78-78 118-46 44 10 86-34 132-48 50 16 98-28 148-40 46 6 90-36 132-28 28-8 62-40 78v72H210V40z"/>
+    <svg class="accent accent-blue" viewBox="0 0 340 300" aria-hidden="true">
+      <path fill="#9FB8DC" d="M340 0H96C42 18 8 62 28 118 4 164 36 206 18 258c28 36 92 48 154 28 58-18 112-8 168-46V0z"/>
+    </svg>
+    <svg class="accent accent-rose" viewBox="0 0 280 230" aria-hidden="true">
+      <path fill="#C9979E" d="M0 230V118c28-36 18-78 62-96 48-20 92 8 128 36 34 26 78 22 90 62 8 28-6 70-40 92-38 24-96 28-150 18C42 220 8 236 0 230z"/>
+    </svg>
+    <svg class="wave-rail" viewBox="0 0 26 640" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="none" stroke="currentColor" stroke-width="1.6" d="M16 0c-10 28 8 52-2 84s-12 58 2 88 14 52-4 86-16 62 2 94 16 54-2 88-14 58 4 90 12 48-6 80"/>
     </svg>
 
     <header class="header">
-      <div class="who">
-        <div class="avatar-ring">
-          <?php if ($model['photo'] !== '') : ?>
-            <img src="<?= casting_e($model['photo']) ?>" alt="">
-          <?php else : ?>
-            <div class="avatar-fallback"><?= casting_e($model['initial']) ?></div>
-          <?php endif; ?>
-        </div>
-        <div class="identity">
-          <h1 class="name"><?= casting_e($model['name']) ?></h1>
-          <?php if ($model['role'] !== '') : ?>
-            <p class="role"><?= casting_e($model['role']) ?></p>
-          <?php endif; ?>
-        </div>
+      <div class="portrait">
+        <?php if ($model['photo'] !== '') : ?>
+          <img src="<?= casting_e($model['photo']) ?>" alt="">
+        <?php else : ?>
+          <div class="avatar-fallback"><?= casting_e($model['initial']) ?></div>
+        <?php endif; ?>
+        <svg class="portrait-stroke" viewBox="0 0 240 280" aria-hidden="true">
+          <path fill="none" stroke="#9FB8DC" stroke-width="1.25" d="M240 0 H78 C36 12 10 54 26 102 C6 146 34 184 18 230 C40 268 98 280 150 266 C204 250 240 214 240 162 Z"/>
+        </svg>
+      </div>
+      <div class="identity">
+        <h1 class="name"><?= casting_e($model['name']) ?></h1>
+        <?php if ($model['role'] !== '') : ?>
+          <p class="role"><?= casting_e($model['role']) ?></p>
+        <?php endif; ?>
       </div>
       <img class="logo" src="<?= $logo ?>" alt="هفت‌رخ">
     </header>
 
     <div class="columns">
       <div class="col-main">
-        <section class="section">
-          <?php casting_resume_heading('مشخصات', 'user'); ?>
-          <?php foreach ($model['facts'] as $fact) : ?>
-            <article class="entry">
-              <h3><span class="dot"></span><?= casting_e($fact['label']) ?></h3>
-              <?php if ($fact['value'] !== '') : ?>
-                <p class="meta"><?= casting_e($fact['value']) ?></p>
-              <?php endif; ?>
-            </article>
-          <?php endforeach; ?>
-        </section>
-
         <section class="section">
           <?php casting_resume_heading('نوع فعالیت', 'work'); ?>
           <?php foreach ($model['activities'] as $activity) : ?>
@@ -710,15 +759,29 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
           </ul>
         </section>
 
+        <section class="section">
+          <?php casting_resume_heading('مشخصات', 'user'); ?>
+          <?php foreach ($model['facts'] as $fact) : ?>
+            <article class="entry">
+              <h3><span class="dot"></span><?= casting_e($fact['label']) ?></h3>
+              <?php if ($fact['value'] !== '') : ?>
+                <p class="meta"><?= casting_e($fact['value']) ?></p>
+              <?php endif; ?>
+            </article>
+          <?php endforeach; ?>
+        </section>
+
         <?php if (!empty($model['show_skills'])) : ?>
         <section class="section">
           <?php casting_resume_heading('مهارت‌ها', 'skill'); ?>
-          <?php foreach ($model['skills'] as $skill) : ?>
-            <div class="skill">
-              <div class="skill-name"><?= casting_e($skill['label']) ?></div>
-              <div class="bar"><span style="width:<?= (int) $skill['width'] ?>%"></span></div>
-            </div>
-          <?php endforeach; ?>
+          <div class="skill-list">
+            <?php foreach ($model['skills'] as $skill) : ?>
+              <div class="skill">
+                <div class="skill-name"><?= casting_e($skill['label']) ?></div>
+                <div class="bar"></div>
+              </div>
+            <?php endforeach; ?>
+          </div>
         </section>
         <?php endif; ?>
       </div>
