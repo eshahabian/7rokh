@@ -358,6 +358,8 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         return casting_e(casting_url(casting_asset('fonts/' . $file)));
     };
     $logo = casting_e(casting_url(casting_asset('img/logo.png')));
+    $site = defined('CASTING_MAIN_SITE_URL') ? rtrim((string) CASTING_MAIN_SITE_URL, '/') : 'https://7rokh.ir';
+    $site_href = casting_e($site);
     $back = casting_e(casting_url($is_self ? 'panel.php' : 'member.php?id=' . $member_id));
     $edit = casting_e(casting_url('edit-profile.php'));
     ?>
@@ -380,6 +382,8 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       --color-accent-blue: #9FB8DC;
       --color-accent-sage: #A9D3C7;
       --color-accent-rose: #C9979E;
+      --resume-orange: #f99d1b;
+      --resume-bar: #111111;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; overflow-x: clip; }
@@ -450,15 +454,30 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       pointer-events: none;
       color: var(--color-accent-blue);
     }
+    .letterhead {
+      position: relative;
+      z-index: 4;
+      padding-top: 14px;
+      background: var(--bg-page);
+    }
+    .letterhead-logo {
+      display: flex;
+      justify-content: flex-end;
+      padding: 0 18px 8px;
+    }
+    .brand-bar {
+      height: 10px;
+      background: var(--resume-bar);
+    }
     .header {
       position: relative;
       z-index: 2;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;
       gap: 18px;
       min-height: 300px;
-      padding: 48px 252px 18px 28px;
+      padding: 22px 252px 18px 28px;
     }
     .portrait {
       position: absolute;
@@ -499,15 +518,13 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     .name { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.25; color: var(--color-ink); }
     .role { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.6; color: var(--color-muted); }
     .logo {
-      width: 72px;
-      height: 72px;
+      width: 68px;
+      height: 68px;
       flex: none;
       object-fit: cover;
-      border-radius: 10px;
+      border-radius: 8px;
       background: #000;
-      position: relative;
-      z-index: 2;
-      box-shadow: 0 0 0 4px var(--bg-page);
+      display: block;
     }
     .columns {
       position: relative;
@@ -520,8 +537,31 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       align-items: start;
     }
     .col-main, .col-side { direction: rtl; min-width: 0; }
-    .section { margin: 0 0 28px; break-inside: avoid; }
+    .section { margin: 0 0 16px; break-inside: avoid; }
+    .section + .section {
+      border-top: 2mm solid var(--resume-orange);
+      margin-top: 4px;
+      padding-top: 14px;
+    }
     .section:last-child { margin-bottom: 0; }
+    .resume-foot {
+      position: relative;
+      z-index: 2;
+      margin: 8px 42px 28px 28px;
+      padding-top: 8px;
+      border-top: 2mm solid var(--resume-orange);
+    }
+    .resume-foot p {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.85;
+      color: var(--color-muted);
+    }
+    .resume-foot a {
+      color: #c56a00;
+      font-weight: 700;
+      text-decoration: none;
+    }
     h2 {
       display: flex;
       align-items: center;
@@ -595,10 +635,13 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     .skill:nth-child(3n+3) .bar { border-bottom-color: var(--color-accent-rose); }
     @media (max-width: 760px) {
       .columns { grid-template-columns: 1fr; padding: 8px 16px 36px; }
+      .letterhead { padding-top: 12px; }
+      .letterhead-logo { padding: 0 12px 8px; }
       .header { min-height: 0; padding: 196px 16px 8px; }
       .portrait { width: 168px; height: 196px; }
       .name { font-size: 26px; }
-      .logo { width: 56px; height: 56px; }
+      .logo { width: 52px; height: 52px; }
+      .resume-foot { margin: 8px 16px 24px; }
       .wave-rail { display: none; }
     }
     @media print {
@@ -625,10 +668,14 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         direction: rtl;
         padding: 6px 42px 56px 28px;
       }
-      .header { min-height: 300px; padding: 48px 252px 18px 28px; }
+      .header { min-height: 300px; padding: 22px 252px 18px 28px; }
       .portrait { width: 240px; height: 280px; }
       .name { font-size: 32px; }
-      .logo { width: 72px; height: 72px; }
+      .logo { width: 68px; height: 68px; }
+      .brand-bar, .section + .section, .resume-foot {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
       .wave-rail { display: block; }
       @page { size: A4; margin: 12mm; }
     }
@@ -664,6 +711,13 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       <path fill="none" stroke="currentColor" stroke-width="1.6" d="M16 0c-10 28 8 52-2 84s-12 58 2 88 14 52-4 86-16 62 2 94 16 54-2 88-14 58 4 90 12 48-6 80"/>
     </svg>
 
+    <div class="letterhead">
+      <div class="letterhead-logo">
+        <img class="logo" src="<?= $logo ?>" alt="هفت‌رخ">
+      </div>
+      <div class="brand-bar" aria-hidden="true"></div>
+    </div>
+
     <header class="header">
       <div class="portrait">
         <?php if ($model['photo'] !== '') : ?>
@@ -681,7 +735,6 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
           <p class="role"><?= casting_e($model['role']) ?></p>
         <?php endif; ?>
       </div>
-      <img class="logo" src="<?= $logo ?>" alt="هفت‌رخ">
     </header>
 
     <div class="columns">
@@ -786,6 +839,11 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         <?php endif; ?>
       </div>
     </div>
+
+    <footer class="resume-foot">
+      <p>لینک هفت رخ: <a href="<?= $site_href ?>"><?= $site_href ?></a></p>
+      <p>این رزومه از منابع موجود در سامانه ارتباط هنرمندان ۷رخ استخراج شد.</p>
+    </footer>
   </article>
   <script>
     document.getElementById('resume-print').addEventListener('click', function () {
