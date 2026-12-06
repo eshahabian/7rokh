@@ -357,7 +357,14 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     $font = static function (string $file): string {
         return casting_e(casting_url(casting_asset('fonts/' . $file)));
     };
-    $logo = casting_e(casting_url(casting_asset('img/logo.png')));
+    $logo = casting_e(casting_url(casting_asset('img/logo-7rokh.png')));
+    $pdf_js = casting_e(casting_url(casting_asset('js/html2pdf.bundle.min.js')));
+    $download_name = 'رزومه';
+    $name = trim((string) ($model['name'] ?? ''));
+    if ($name !== '') {
+        $download_name .= '-' . preg_replace('/[\\\\\/:*?"<>|]+/u', '', $name);
+    }
+    $download_name .= '.pdf';
     $profile_href = casting_e(casting_url('member.php?id=' . $member_id));
     $back = casting_e(casting_url($is_self ? 'panel.php' : 'member.php?id=' . $member_id));
     $edit = casting_e(casting_url('edit-profile.php'));
@@ -502,7 +509,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     .name { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.25; color: var(--color-ink); }
     .role { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.6; color: var(--color-muted); }
     .logo {
-      width: 84px;
+      width: 96px;
       height: auto;
       flex: none;
       object-fit: contain;
@@ -630,7 +637,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       .header { min-height: 0; padding: 196px 16px 8px; }
       .portrait { width: 168px; height: 196px; }
       .name { font-size: 26px; }
-      .logo { width: 64px; height: auto; }
+      .logo { width: 76px; height: auto; }
       .resume-foot { margin: 8px 16px 24px; }
       .wave-rail { display: none; }
     }
@@ -661,7 +668,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       .header { min-height: 300px; padding: 22px 252px 18px 28px; }
       .portrait { width: 240px; height: 280px; }
       .name { font-size: 32px; }
-      .logo { width: 84px; height: auto; }
+      .logo { width: 96px; height: auto; }
       .brand-bar, .section + .section, .resume-foot {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
@@ -673,13 +680,13 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
 </head>
 <body>
   <div class="toolbar">
-    <p>خروجی از اطلاعات پروفایل است. اگر فیلدی پر نشده باشد همان‌جا خالی می‌ماند. برای ذخیرهٔ PDF از چاپ استفاده کنید.</p>
+    <p>خروجی از اطلاعات پروفایل است. اگر فیلدی پر نشده باشد همان‌جا خالی می‌ماند.</p>
     <div class="toolbar-actions">
       <a href="<?= $back ?>">بازگشت</a>
       <?php if ($is_self) : ?>
         <a href="<?= $edit ?>">ویرایش پروفایل</a>
       <?php endif; ?>
-      <button type="button" id="resume-print">چاپ یا ذخیره PDF</button>
+      <button type="button" id="resume-save" data-filename="<?= casting_e($download_name) ?>">ذخیره PDF</button>
     </div>
   </div>
 
@@ -697,7 +704,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
 
     <div class="letterhead">
       <div class="letterhead-logo">
-        <img class="logo" src="<?= $logo ?>" alt="هفت‌رخ">
+        <img class="logo" src="<?= $logo ?>" alt="7ROKH">
       </div>
       <div class="brand-bar" aria-hidden="true"></div>
     </div>
@@ -829,13 +836,38 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       <p>این رزومه از منابع موجود در سامانه ارتباط هنرمندان ۷رخ استخراج شد.</p>
     </footer>
   </article>
+  <script src="<?= $pdf_js ?>"></script>
   <script>
-    document.getElementById('resume-print').addEventListener('click', function () {
-      var go = function () { window.print(); };
+    document.getElementById('resume-save').addEventListener('click', function () {
+      var button = this;
+      var filename = button.getAttribute('data-filename') || 'resume.pdf';
+      var save = function () {
+        if (!window.html2pdf) {
+          button.textContent = 'ذخیره ممکن نشد';
+          return;
+        }
+        button.disabled = true;
+        var label = button.textContent;
+        button.textContent = 'در حال ذخیره…';
+        html2pdf().set({
+          margin: 0,
+          filename: filename,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#F8F9FA' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['.section', '.entry', '.header'] }
+        }).from(document.querySelector('.sheet')).save().then(function () {
+          button.disabled = false;
+          button.textContent = label;
+        }).catch(function () {
+          button.disabled = false;
+          button.textContent = 'ذخیره ممکن نشد';
+        });
+      };
       if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(go);
+        document.fonts.ready.then(save);
       } else {
-        go();
+        save();
       }
     });
   </script>
