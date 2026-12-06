@@ -358,8 +358,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         return casting_e(casting_url(casting_asset('fonts/' . $file)));
     };
     $logo = casting_e(casting_url(casting_asset('img/logo.png')));
-    $site = defined('CASTING_MAIN_SITE_URL') ? rtrim((string) CASTING_MAIN_SITE_URL, '/') : 'https://7rokh.ir';
-    $site_href = casting_e($site);
+    $profile_href = casting_e(casting_url('member.php?id=' . $member_id));
     $back = casting_e(casting_url($is_self ? 'panel.php' : 'member.php?id=' . $member_id));
     $edit = casting_e(casting_url('edit-profile.php'));
     ?>
@@ -429,21 +428,6 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       overflow-x: clip;
       box-shadow: 0 16px 44px rgba(43, 45, 66, 0.08);
     }
-    .accent { position: absolute; pointer-events: none; }
-    .accent-blue {
-      top: -18px;
-      right: -36px;
-      width: 340px;
-      height: 300px;
-      z-index: 0;
-    }
-    .accent-rose {
-      left: -48px;
-      bottom: -36px;
-      width: 280px;
-      height: 230px;
-      z-index: 0;
-    }
     .wave-rail {
       position: absolute;
       top: 228px;
@@ -463,7 +447,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     .letterhead-logo {
       display: flex;
       justify-content: flex-end;
-      padding: 0 18px 8px;
+      padding: 0 18px 14px;
     }
     .brand-bar {
       height: 10px;
@@ -518,12 +502,11 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     .name { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.25; color: var(--color-ink); }
     .role { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.6; color: var(--color-muted); }
     .logo {
-      width: 68px;
-      height: 68px;
+      width: 84px;
+      height: auto;
       flex: none;
-      object-fit: cover;
-      border-radius: 8px;
-      background: #000;
+      object-fit: contain;
+      background: var(--resume-bar);
       display: block;
     }
     .columns {
@@ -557,10 +540,17 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       line-height: 1.85;
       color: var(--color-muted);
     }
+    .resume-foot .verify {
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: right;
+      word-break: break-all;
+    }
     .resume-foot a {
-      color: #c56a00;
-      font-weight: 700;
-      text-decoration: none;
+      color: var(--color-ink);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
     h2 {
       display: flex;
@@ -636,11 +626,11 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     @media (max-width: 760px) {
       .columns { grid-template-columns: 1fr; padding: 8px 16px 36px; }
       .letterhead { padding-top: 12px; }
-      .letterhead-logo { padding: 0 12px 8px; }
+      .letterhead-logo { padding: 0 12px 12px; }
       .header { min-height: 0; padding: 196px 16px 8px; }
       .portrait { width: 168px; height: 196px; }
       .name { font-size: 26px; }
-      .logo { width: 52px; height: 52px; }
+      .logo { width: 64px; height: auto; }
       .resume-foot { margin: 8px 16px 24px; }
       .wave-rail { display: none; }
     }
@@ -671,7 +661,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       .header { min-height: 300px; padding: 22px 252px 18px 28px; }
       .portrait { width: 240px; height: 280px; }
       .name { font-size: 32px; }
-      .logo { width: 68px; height: 68px; }
+      .logo { width: 84px; height: auto; }
       .brand-bar, .section + .section, .resume-foot {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
@@ -700,12 +690,6 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
           <path d="M1 0 H0.325 C0.15 0.043 0.042 0.193 0.108 0.364 C0.025 0.521 0.142 0.657 0.075 0.821 C0.167 0.957 0.408 1 0.625 0.95 C0.85 0.893 1 0.764 1 0.579 Z"/>
         </clipPath>
       </defs>
-    </svg>
-    <svg class="accent accent-blue" viewBox="0 0 340 300" aria-hidden="true">
-      <path fill="#9FB8DC" d="M340 0H96C42 18 8 62 28 118 4 164 36 206 18 258c28 36 92 48 154 28 58-18 112-8 168-46V0z"/>
-    </svg>
-    <svg class="accent accent-rose" viewBox="0 0 280 230" aria-hidden="true">
-      <path fill="#C9979E" d="M0 230V118c28-36 18-78 62-96 48-20 92 8 128 36 34 26 78 22 90 62 8 28-6 70-40 92-38 24-96 28-150 18C42 220 8 236 0 230z"/>
     </svg>
     <svg class="wave-rail" viewBox="0 0 26 640" preserveAspectRatio="none" aria-hidden="true">
       <path fill="none" stroke="currentColor" stroke-width="1.6" d="M16 0c-10 28 8 52-2 84s-12 58 2 88 14 52-4 86-16 62 2 94 16 54-2 88-14 58 4 90 12 48-6 80"/>
@@ -841,7 +825,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
     </div>
 
     <footer class="resume-foot">
-      <p>لینک هفت رخ: <a href="<?= $site_href ?>"><?= $site_href ?></a></p>
+      <p class="verify"><a href="<?= $profile_href ?>"><?= $profile_href ?></a></p>
       <p>این رزومه از منابع موجود در سامانه ارتباط هنرمندان ۷رخ استخراج شد.</p>
     </footer>
   </article>
