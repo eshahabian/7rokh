@@ -3,6 +3,15 @@
 buildscript {
     
     repositories {
+        maven {
+            url 'https://maven.aliyun.com/repository/google'
+            content {
+                includeGroup 'com.android'
+                includeGroupByRegex 'androidx\\..+'
+                includeGroupByRegex 'com\\.android\\..+'
+                includeGroupByRegex 'com\\.google\\..+'
+            }
+        }
         google()
         mavenCentral()
     }

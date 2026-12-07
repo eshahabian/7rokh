@@ -5,15 +5,19 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.app.DownloadManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.WindowManager;
-import android.widget.Toast;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.URLUtil;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.Bridge;
@@ -315,5 +319,44 @@ public class MainActivity extends BridgeActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setTextZoom(100);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        attachDownloadHandler(webView);
+    }
+
+    private void attachDownloadHandler(WebView webView) {
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(webView, true);
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+            if (url == null || url.startsWith("blob:") || url.startsWith("data:")) {
+                return;
+            }
+            try {
+                String name = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                if (name == null || name.trim().isEmpty()) {
+                    name = "resume.pdf";
+                }
+                DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                String cookie = cookies.getCookie(url);
+                if (cookie != null && !cookie.isEmpty()) {
+                    request.addRequestHeader("Cookie", cookie);
+                }
+                if (userAgent != null && !userAgent.isEmpty()) {
+                    request.addRequestHeader("User-Agent", userAgent);
+                }
+                String type = (mimeType == null || mimeType.isEmpty()) ? "application/pdf" : mimeType;
+                request.setMimeType(type);
+                request.setTitle(name);
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+                DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                if (manager == null) {
+                    return;
+                }
+                manager.enqueue(request);
+                Toast.makeText(this, "\u062f\u0627\u0646\u0644\u0648\u062f \u0634\u0631\u0648\u0639 \u0634\u062f", Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) {
+                Toast.makeText(this, "\u062f\u0627\u0646\u0644\u0648\u062f \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }

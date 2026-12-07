@@ -927,6 +927,11 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       }
 
       function saveWithBridge(blob, filename) {
+        var app = window.CastingApp;
+        if (!app || !app.beginSave || !app.appendSave || !app.finishSave) {
+          saveViaBrowser(blob, filename);
+          return;
+        }
         var done = false;
         var timer = setTimeout(function () {
           if (done) return;
@@ -972,26 +977,27 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         });
       }
 
-      function openOutside(url) {
-        var chromeUrl = 'googlechrome://navigate?url=' + encodeURIComponent(url);
-        var el = document.getElementById('resume-note');
+      function startFileDownload(url, filename) {
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = filename || 'resume.pdf';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
         button.disabled = false;
-        button.textContent = label;
-        if (el) {
-          el.textContent = '';
-          el.appendChild(document.createTextNode('رزومه در کروم باز می‌شود تا ذخیره شود. '));
-          var link = document.createElement('a');
-          link.href = chromeUrl;
-          link.textContent = 'اگر باز نشد اینجا را بزنید';
-          el.appendChild(link);
-        }
-        window.location.href = chromeUrl;
+        button.textContent = 'ذخیره شد';
+        note('رزومه در پوشهٔ دانلود گوشی ذخیره می‌شود.');
+        setTimeout(function () {
+          if (button.textContent === 'ذخیره شد') button.textContent = label;
+        }, 2200);
       }
 
       function saveViaBrowser(blob, filename) {
         button.disabled = true;
         button.textContent = 'در حال ذخیره…';
-        uploadResume(blob, filename).then(openOutside).catch(function () {
+        uploadResume(blob, filename).then(function (url) {
+          startFileDownload(url, filename);
+        }).catch(function () {
           markFailed('ذخیره ممکن نشد. اتصال را بررسی کنید.');
         });
       }
@@ -1030,11 +1036,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
                 markFailed('');
                 return;
               }
-              if (hasBridge()) {
-                saveWithBridge(result, filename);
-                return;
-              }
-              saveViaBrowser(result, filename);
+              saveWithBridge(result, filename);
             }).catch(function () {
               markFailed('');
             });
