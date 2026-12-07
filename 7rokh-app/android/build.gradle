@@ -19,6 +19,18 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
+        // dl.google.com answers 404 for some AndroidX and aapt2 files.
+        // Only those groups are read from the mirror, so other libraries stay on Maven Central.
+        maven {
+            url 'https://maven.aliyun.com/repository/google'
+            content {
+                includeGroupByRegex 'androidx\\..+'
+                includeGroupByRegex 'com\\.android\\..+'
+                includeGroupByRegex 'com\\.google\\.android\\..+'
+                includeGroupByRegex 'com\\.google\\.gms(\\..+)?'
+                includeGroupByRegex 'com\\.google\\.firebase(\\..+)?'
+            }
+        }
         google()
         mavenCentral()
     }
