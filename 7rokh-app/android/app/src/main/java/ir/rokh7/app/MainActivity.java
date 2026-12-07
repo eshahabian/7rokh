@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.print.CastingPrintBridge;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -23,6 +24,9 @@ import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -35,6 +39,7 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean pageReady = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final CastingPdfStore pdfStore = new CastingPdfStore();
+    private int resumePrintToken = 0;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -194,6 +199,11 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public void saveResume(String filename) {
+            mainHandler.post(() -> printResume(filename));
+        }
+
+        @JavascriptInterface
         public void finishSave(String id) {
             final CastingPdfStore.SavedPdf pdf = pdfStore.take(id);
             mainHandler.post(() -> {
@@ -305,10 +315,114 @@ public class MainActivity extends BridgeActivity {
             return;
         }
         String url = webView.getUrl();
-        if (url == null || !url.contains("resume.php")) {
+        if (url == null || !url.toLowerCase(Locale.US).contains("resume")) {
             return;
         }
         webView.evaluateJavascript(RESUME_DOWNLOAD_HOOK, null);
+    }
+
+    private void printResume(String filename) {
+        if (!isPortalHost()) {
+            notifyResumeSaved(false);
+            return;
+        }
+        Bridge bridge = getBridge();
+        WebView webView = bridge != null ? bridge.getWebView() : null;
+        if (webView == null) {
+            notifyResumeSaved(false);
+            return;
+        }
+        final int token = ++resumePrintToken;
+        final String safeName = filename == null ? "" : filename;
+        File file = new File(getCacheDir(), "resume-print.pdf");
+        try {
+            CastingPrintBridge.write(webView, file, ok -> mainHandler.post(() -> {
+                if (!ok) {
+                    failResumePrint(token);
+                    return;
+                }
+                finishResumePrint(token, file, safeName);
+            }));
+        } catch (Exception ex) {
+            failResumePrint(token);
+            return;
+        }
+        mainHandler.postDelayed(() -> failResumePrint(token), 30000L);
+    }
+
+    private void finishResumePrint(int token, File file, String filename) {
+        if (token != resumePrintToken) {
+            return;
+        }
+        resumePrintToken++;
+        byte[] bytes = readFileBytes(file);
+        if (!isPdf(bytes)) {
+            notifyResumeSaved(false);
+            return;
+        }
+        CastingPdfStore.Stored stored;
+        try {
+            stored = pdfStore.store(this, bytes, filename);
+        } catch (Exception ex) {
+            stored = null;
+        }
+        boolean ok = stored != null;
+        notifyResumeSaved(ok);
+        if (!ok || stored == null) {
+            return;
+        }
+        if (stored.inDownloads) {
+            Toast.makeText(
+                this,
+                "\u0631\u0632\u0648\u0645\u0647 \u062f\u0631 \u067e\u0648\u0634\u0647 \u062f\u0627\u0646\u0644\u0648\u062f \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f",
+                Toast.LENGTH_LONG
+            ).show();
+        }
+        Uri savedUri = stored.uri;
+        mainHandler.postDelayed(() -> pdfStore.present(this, savedUri), 350);
+    }
+
+    private void failResumePrint(int token) {
+        mainHandler.post(() -> {
+            if (token != resumePrintToken) {
+                return;
+            }
+            resumePrintToken++;
+            notifyResumeSaved(false);
+        });
+    }
+
+    private static byte[] readFileBytes(File file) {
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+        long length = file.length();
+        if (length < 5 || length > 12L * 1024L * 1024L) {
+            return null;
+        }
+        byte[] bytes = new byte[(int) length];
+        try (FileInputStream in = new FileInputStream(file)) {
+            int offset = 0;
+            while (offset < bytes.length) {
+                int read = in.read(bytes, offset, bytes.length - offset);
+                if (read < 0) {
+                    return null;
+                }
+                offset += read;
+            }
+            return bytes;
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    private static boolean isPdf(byte[] bytes) {
+        return bytes != null
+            && bytes.length > 5
+            && bytes[0] == '%'
+            && bytes[1] == 'P'
+            && bytes[2] == 'D'
+            && bytes[3] == 'F';
     }
 
     private static final String RESUME_DOWNLOAD_HOOK = """
@@ -318,7 +432,7 @@ public class MainActivity extends BridgeActivity {
           document.addEventListener('click', function (event) {
             var node = event.target;
             var button = node && node.closest ? node.closest('#resume-save') : null;
-            if (!button || !window.CastingApp || !window.html2pdf) return;
+            if (!button || !window.CastingApp) return;
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();
@@ -326,45 +440,20 @@ public class MainActivity extends BridgeActivity {
             var filename = button.getAttribute('data-filename') || 'resume.pdf';
             button.disabled = true;
             button.textContent = '\u062f\u0631 \u062d\u0627\u0644 \u0630\u062e\u06cc\u0631\u0647\u2026';
-            var sheet = document.querySelector('.sheet');
-            if (!sheet) {
+            var timer = setTimeout(function () {
               button.disabled = false;
               button.textContent = '\u0630\u062e\u06cc\u0631\u0647 \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f';
-              return;
-            }
+            }, 30000);
             window.__castingResumeSaved = function (ok) {
+              clearTimeout(timer);
               button.disabled = false;
               button.textContent = ok ? '\u0630\u062e\u06cc\u0631\u0647 \u0634\u062f' : '\u0630\u062e\u06cc\u0631\u0647 \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f';
             };
-            html2pdf().set({
-              margin: 0,
-              filename: filename,
-              image: { type: 'jpeg', quality: 0.98 },
-              html2canvas: { scale: 2, useCORS: true, backgroundColor: '#F8F9FA' },
-              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            }).from(sheet).outputPdf('blob').then(function (blob) {
-              var reader = new FileReader();
-              reader.onerror = function () { window.__castingResumeSaved(false); };
-              reader.onload = function () {
-                try {
-                  var raw = String(reader.result || '');
-                  var comma = raw.indexOf(',');
-                  var base64 = comma >= 0 ? raw.slice(comma + 1).replace(/\\s+/g, '') : '';
-                  if (!base64) throw new Error('empty');
-                  var id = 'r' + Date.now();
-                  var size = 180000;
-                  var total = Math.ceil(base64.length / size);
-                  window.CastingApp.beginSave(id, filename, 'application/pdf', total);
-                  for (var i = 0; i < total; i++) {
-                    window.CastingApp.appendSave(id, i, base64.slice(i * size, i * size + size));
-                  }
-                  window.CastingApp.finishSave(id);
-                } catch (err) {
-                  window.__castingResumeSaved(false);
-                }
-              };
-              reader.readAsDataURL(blob);
-            }).catch(function () { window.__castingResumeSaved(false); });
+            try {
+              window.CastingApp.saveResume(filename);
+            } catch (err) {
+              window.__castingResumeSaved(false);
+            }
           }, true);
         })();
         """;
