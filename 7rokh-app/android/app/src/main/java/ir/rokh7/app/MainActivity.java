@@ -51,6 +51,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageLoaded(WebView webView) {
                 styleWebView(webView);
+                hookResumeDownload(webView);
                 hideSplash();
             }
 
@@ -298,6 +299,75 @@ public class MainActivity extends BridgeActivity {
         pageReady = true;
         clearSplashWindowBackground();
     }
+
+    private void hookResumeDownload(WebView webView) {
+        if (webView == null) {
+            return;
+        }
+        String url = webView.getUrl();
+        if (url == null || !url.contains("resume.php")) {
+            return;
+        }
+        webView.evaluateJavascript(RESUME_DOWNLOAD_HOOK, null);
+    }
+
+    private static final String RESUME_DOWNLOAD_HOOK = """
+        (function () {
+          if (window.__castingResumeHook) return;
+          window.__castingResumeHook = true;
+          document.addEventListener('click', function (event) {
+            var node = event.target;
+            var button = node && node.closest ? node.closest('#resume-save') : null;
+            if (!button || !window.CastingApp || !window.html2pdf) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            if (button.disabled) return;
+            var filename = button.getAttribute('data-filename') || 'resume.pdf';
+            button.disabled = true;
+            button.textContent = '\u062f\u0631 \u062d\u0627\u0644 \u0630\u062e\u06cc\u0631\u0647\u2026';
+            var sheet = document.querySelector('.sheet');
+            if (!sheet) {
+              button.disabled = false;
+              button.textContent = '\u0630\u062e\u06cc\u0631\u0647 \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f';
+              return;
+            }
+            window.__castingResumeSaved = function (ok) {
+              button.disabled = false;
+              button.textContent = ok ? '\u0630\u062e\u06cc\u0631\u0647 \u0634\u062f' : '\u0630\u062e\u06cc\u0631\u0647 \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f';
+            };
+            html2pdf().set({
+              margin: 0,
+              filename: filename,
+              image: { type: 'jpeg', quality: 0.98 },
+              html2canvas: { scale: 2, useCORS: true, backgroundColor: '#F8F9FA' },
+              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            }).from(sheet).outputPdf('blob').then(function (blob) {
+              var reader = new FileReader();
+              reader.onerror = function () { window.__castingResumeSaved(false); };
+              reader.onload = function () {
+                try {
+                  var raw = String(reader.result || '');
+                  var comma = raw.indexOf(',');
+                  var base64 = comma >= 0 ? raw.slice(comma + 1).replace(/\\s+/g, '') : '';
+                  if (!base64) throw new Error('empty');
+                  var id = 'r' + Date.now();
+                  var size = 180000;
+                  var total = Math.ceil(base64.length / size);
+                  window.CastingApp.beginSave(id, filename, 'application/pdf', total);
+                  for (var i = 0; i < total; i++) {
+                    window.CastingApp.appendSave(id, i, base64.slice(i * size, i * size + size));
+                  }
+                  window.CastingApp.finishSave(id);
+                } catch (err) {
+                  window.__castingResumeSaved(false);
+                }
+              };
+              reader.readAsDataURL(blob);
+            }).catch(function () { window.__castingResumeSaved(false); });
+          }, true);
+        })();
+        """;
 
     private void styleWebView(WebView webView) {
         if (webView == null) {
