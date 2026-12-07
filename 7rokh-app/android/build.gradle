@@ -3,8 +3,6 @@
 buildscript {
     
     repositories {
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
         google()
         mavenCentral()
     }
@@ -21,11 +19,15 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
-        // dl.google.com currently answers 404 for some AndroidX files.
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
         google()
         mavenCentral()
+    }
+    configurations.configureEach {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'androidx.concurrent' && details.requested.name == 'concurrent-futures') {
+                details.useVersion '1.2.0'
+            }
+        }
     }
 }
 
