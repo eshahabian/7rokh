@@ -842,6 +842,8 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       var button = document.getElementById('resume-save');
       if (!button) return;
       var label = 'ذخیره PDF';
+      var exportEndpoint = <?= wp_json_encode(casting_url('resume-export.php')) ?>;
+      var exportNonce = <?= wp_json_encode(wp_create_nonce('casting_resume_export')) ?>;
 
       function inApp() {
         if (window.CastingApp && typeof window.CastingApp.setSecureCapture === 'function') return true;
@@ -853,8 +855,28 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         return /Capacitor/i.test(ua) || /ir\.rokh7/i.test(ua);
       }
 
+      function bridgeMethod(name) {
+        var app = window.CastingApp;
+        if (!app) return false;
+        try {
+          var value = app[name];
+          if (typeof value === 'function') return true;
+          if (value != null) {
+            var text = String(value);
+            if (text.indexOf('function') !== -1 || text.indexOf('native code') !== -1) return true;
+          }
+        } catch (err) {
+          return true;
+        }
+        try {
+          return name in app && app[name] != null;
+        } catch (err2) {
+          return false;
+        }
+      }
+
       function hasBridge() {
-        return !!(window.CastingApp && typeof window.CastingApp.beginSave === 'function');
+        return bridgeMethod('beginSave') && bridgeMethod('appendSave') && bridgeMethod('finishSave');
       }
 
       function note(text) {
@@ -867,14 +889,6 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
           return new File([blob], filename, { type: 'application/pdf' });
         } catch (err) {
           return null;
-        }
-      }
-
-      function canShareFile(file) {
-        try {
-          return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
-        } catch (err) {
-          return false;
         }
       }
 
@@ -893,6 +907,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
               var raw = String(reader.result || '');
               var comma = raw.indexOf(',');
               var base64 = comma >= 0 ? raw.slice(comma + 1) : '';
+              base64 = base64.replace(/\s+/g, '');
               if (!base64) throw new Error('empty');
               var id = 'r' + Date.now();
               var size = 180000;
@@ -916,89 +931,72 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         var timer = setTimeout(function () {
           if (done) return;
           done = true;
-          markFailed('');
+          saveViaBrowser(blob, filename);
         }, 20000);
         window.__castingResumeSaved = function (ok) {
           if (done) return;
           done = true;
           clearTimeout(timer);
-          button.disabled = false;
-          button.textContent = ok ? 'ذخیره شد' : 'ذخیره ممکن نشد';
-          if (ok) {
-            setTimeout(function () {
-              if (button.textContent === 'ذخیره شد') button.textContent = label;
-            }, 2200);
+          if (!ok) {
+            saveViaBrowser(blob, filename);
+            return;
           }
+          button.disabled = false;
+          button.textContent = 'ذخیره شد';
+          setTimeout(function () {
+            if (button.textContent === 'ذخیره شد') button.textContent = label;
+          }, 2200);
         };
         sendPdfToApp(blob, filename).catch(function () {
           if (done) return;
           done = true;
           clearTimeout(timer);
-          markFailed('');
+          saveViaBrowser(blob, filename);
         });
       }
 
-      function shareFile(file, filename) {
-        return navigator.share({ files: [file], title: filename });
+      function uploadResume(blob, filename) {
+        var body = new FormData();
+        body.append('_wpnonce', exportNonce);
+        body.append('filename', filename);
+        body.append('file', blob, 'resume.pdf');
+        return fetch(exportEndpoint, {
+          method: 'POST',
+          body: body,
+          credentials: 'same-origin'
+        }).then(function (res) {
+          return res.json();
+        }).then(function (data) {
+          if (!data || !data.ok || !data.url) throw new Error('upload');
+          return data.url;
+        });
       }
 
-      function armShare(blob, filename) {
-        button._resumeBlob = blob;
-        button._resumeName = filename;
+      function openOutside(url) {
+        var chromeUrl = 'googlechrome://navigate?url=' + encodeURIComponent(url);
+        var el = document.getElementById('resume-note');
         button.disabled = false;
-        button.textContent = 'برای ذخیره ضربه بزنید';
-        note('فایل آماده است. یک بار دیگر دکمه را بزنید تا در گوشی ذخیره شود.');
+        button.textContent = label;
+        if (el) {
+          el.textContent = '';
+          el.appendChild(document.createTextNode('رزومه در کروم باز می‌شود تا ذخیره شود. '));
+          var link = document.createElement('a');
+          link.href = chromeUrl;
+          link.textContent = 'اگر باز نشد اینجا را بزنید';
+          el.appendChild(link);
+        }
+        window.location.href = chromeUrl;
       }
 
-      function shareReady() {
-        var blob = button._resumeBlob;
-        var filename = button._resumeName || 'resume.pdf';
-        if (!blob) return;
-        var file = pdfFile(blob, filename);
-        if (!canShareFile(file)) {
-          markFailed('دانلود رزومه داخل این نسخه از اپلیکیشن فعال نیست. اپ را به‌روز کنید.');
-          return;
-        }
+      function saveViaBrowser(blob, filename) {
         button.disabled = true;
         button.textContent = 'در حال ذخیره…';
-        shareFile(file, filename).then(function () {
-          button._resumeBlob = null;
-          button.disabled = false;
-          button.textContent = label;
-        }).catch(function (err) {
-          button.disabled = false;
-          if (err && err.name === 'AbortError') {
-            button.textContent = 'برای ذخیره ضربه بزنید';
-            return;
-          }
-          markFailed('');
-        });
-      }
-
-      function deliverInCurrentApp(blob, filename) {
-        var file = pdfFile(blob, filename);
-        if (!canShareFile(file)) {
-          markFailed('دانلود رزومه داخل این نسخه از اپلیکیشن فعال نیست. اپ را به‌روز کنید.');
-          return;
-        }
-        shareFile(file, filename).then(function () {
-          button.disabled = false;
-          button.textContent = label;
-        }).catch(function (err) {
-          if (err && err.name === 'AbortError') {
-            button.disabled = false;
-            button.textContent = label;
-            return;
-          }
-          armShare(blob, filename);
+        uploadResume(blob, filename).then(openOutside).catch(function () {
+          markFailed('ذخیره ممکن نشد. اتصال را بررسی کنید.');
         });
       }
 
       button.addEventListener('click', function () {
-        if (button._resumeBlob) {
-          shareReady();
-          return;
-        }
         var filename = button.getAttribute('data-filename') || 'resume.pdf';
         var save = function () {
           try {
@@ -1036,7 +1034,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
                 saveWithBridge(result, filename);
                 return;
               }
-              deliverInCurrentApp(result, filename);
+              saveViaBrowser(result, filename);
             }).catch(function () {
               markFailed('');
             });
