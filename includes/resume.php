@@ -680,7 +680,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
 </head>
 <body>
   <div class="toolbar">
-    <p>خروجی از اطلاعات پروفایل است. اگر فیلدی پر نشده باشد همان‌جا خالی می‌ماند.</p>
+    <p id="resume-note">خروجی از اطلاعات پروفایل است. اگر فیلدی پر نشده باشد همان‌جا خالی می‌ماند.</p>
     <div class="toolbar-actions">
       <a href="<?= $back ?>">بازگشت</a>
       <?php if ($is_self) : ?>
@@ -838,38 +838,226 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
   </article>
   <script src="<?= $pdf_js ?>"></script>
   <script>
-    document.getElementById('resume-save').addEventListener('click', function () {
-      var button = this;
-      var filename = button.getAttribute('data-filename') || 'resume.pdf';
-      var save = function () {
-        if (!window.html2pdf) {
-          button.textContent = 'ذخیره ممکن نشد';
+    (function () {
+      var button = document.getElementById('resume-save');
+      if (!button) return;
+      var label = 'ذخیره PDF';
+
+      function inApp() {
+        if (window.CastingApp && typeof window.CastingApp.setSecureCapture === 'function') return true;
+        try {
+          var cap = window.Capacitor;
+          if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) return true;
+        } catch (err) {}
+        var ua = String(navigator.userAgent || '');
+        return /Capacitor/i.test(ua) || /ir\.rokh7/i.test(ua);
+      }
+
+      function hasBridge() {
+        return !!(window.CastingApp && typeof window.CastingApp.beginSave === 'function');
+      }
+
+      function note(text) {
+        var el = document.getElementById('resume-note');
+        if (el && text) el.textContent = text;
+      }
+
+      function pdfFile(blob, filename) {
+        try {
+          return new File([blob], filename, { type: 'application/pdf' });
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function canShareFile(file) {
+        try {
+          return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function markFailed(message) {
+        button.disabled = false;
+        button.textContent = 'ذخیره ممکن نشد';
+        if (message) note(message);
+      }
+
+      function sendPdfToApp(blob, filename) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onerror = function () { reject(new Error('read')); };
+          reader.onload = function () {
+            try {
+              var raw = String(reader.result || '');
+              var comma = raw.indexOf(',');
+              var base64 = comma >= 0 ? raw.slice(comma + 1) : '';
+              if (!base64) throw new Error('empty');
+              var id = 'r' + Date.now();
+              var size = 180000;
+              var total = Math.ceil(base64.length / size);
+              window.CastingApp.beginSave(id, filename, 'application/pdf', total);
+              for (var i = 0; i < total; i++) {
+                window.CastingApp.appendSave(id, i, base64.slice(i * size, i * size + size));
+              }
+              window.CastingApp.finishSave(id);
+              resolve();
+            } catch (err) {
+              reject(err);
+            }
+          };
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      function saveWithBridge(blob, filename) {
+        var done = false;
+        var timer = setTimeout(function () {
+          if (done) return;
+          done = true;
+          markFailed('');
+        }, 20000);
+        window.__castingResumeSaved = function (ok) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          button.disabled = false;
+          button.textContent = ok ? 'ذخیره شد' : 'ذخیره ممکن نشد';
+          if (ok) {
+            setTimeout(function () {
+              if (button.textContent === 'ذخیره شد') button.textContent = label;
+            }, 2200);
+          }
+        };
+        sendPdfToApp(blob, filename).catch(function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          markFailed('');
+        });
+      }
+
+      function shareFile(file, filename) {
+        return navigator.share({ files: [file], title: filename });
+      }
+
+      function armShare(blob, filename) {
+        button._resumeBlob = blob;
+        button._resumeName = filename;
+        button.disabled = false;
+        button.textContent = 'برای ذخیره ضربه بزنید';
+        note('فایل آماده است. یک بار دیگر دکمه را بزنید تا در گوشی ذخیره شود.');
+      }
+
+      function shareReady() {
+        var blob = button._resumeBlob;
+        var filename = button._resumeName || 'resume.pdf';
+        if (!blob) return;
+        var file = pdfFile(blob, filename);
+        if (!canShareFile(file)) {
+          markFailed('دانلود رزومه داخل این نسخه از اپلیکیشن فعال نیست. اپ را به‌روز کنید.');
           return;
         }
         button.disabled = true;
-        var label = button.textContent;
         button.textContent = 'در حال ذخیره…';
-        html2pdf().set({
-          margin: 0,
-          filename: filename,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#F8F9FA' },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['css', 'legacy'], avoid: ['.section', '.entry', '.header'] }
-        }).from(document.querySelector('.sheet')).save().then(function () {
+        shareFile(file, filename).then(function () {
+          button._resumeBlob = null;
           button.disabled = false;
           button.textContent = label;
-        }).catch(function () {
+        }).catch(function (err) {
           button.disabled = false;
-          button.textContent = 'ذخیره ممکن نشد';
+          if (err && err.name === 'AbortError') {
+            button.textContent = 'برای ذخیره ضربه بزنید';
+            return;
+          }
+          markFailed('');
         });
-      };
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(save);
-      } else {
-        save();
       }
-    });
+
+      function deliverInCurrentApp(blob, filename) {
+        var file = pdfFile(blob, filename);
+        if (!canShareFile(file)) {
+          markFailed('دانلود رزومه داخل این نسخه از اپلیکیشن فعال نیست. اپ را به‌روز کنید.');
+          return;
+        }
+        shareFile(file, filename).then(function () {
+          button.disabled = false;
+          button.textContent = label;
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') {
+            button.disabled = false;
+            button.textContent = label;
+            return;
+          }
+          armShare(blob, filename);
+        });
+      }
+
+      button.addEventListener('click', function () {
+        if (button._resumeBlob) {
+          shareReady();
+          return;
+        }
+        var filename = button.getAttribute('data-filename') || 'resume.pdf';
+        var save = function () {
+          try {
+            if (!window.html2pdf) {
+              markFailed('');
+              return;
+            }
+            var sheet = document.querySelector('.sheet');
+            if (!sheet) {
+              markFailed('');
+              return;
+            }
+            button.disabled = true;
+            button.textContent = 'در حال ذخیره…';
+            var worker = html2pdf().set({
+              margin: 0,
+              filename: filename,
+              image: { type: 'jpeg', quality: 0.98 },
+              html2canvas: { scale: 2, useCORS: true, backgroundColor: '#F8F9FA' },
+              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+              pagebreak: { mode: ['css', 'legacy'], avoid: ['.section', '.entry', '.header'] }
+            }).from(sheet);
+            var task = inApp() ? worker.outputPdf('blob') : worker.save();
+            task.then(function (result) {
+              if (!inApp()) {
+                button.disabled = false;
+                button.textContent = label;
+                return;
+              }
+              if (!result || typeof result.size !== 'number') {
+                markFailed('');
+                return;
+              }
+              if (hasBridge()) {
+                saveWithBridge(result, filename);
+                return;
+              }
+              deliverInCurrentApp(result, filename);
+            }).catch(function () {
+              markFailed('');
+            });
+          } catch (err) {
+            markFailed('');
+          }
+        };
+        var started = false;
+        var run = function () {
+          if (started) return;
+          started = true;
+          save();
+        };
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(run).catch(run);
+          setTimeout(run, 2500);
+        } else {
+          run();
+        }
+      });
+    })();
   </script>
 </body>
 </html>

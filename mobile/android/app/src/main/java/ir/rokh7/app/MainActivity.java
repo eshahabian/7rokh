@@ -5,10 +5,12 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.WindowManager;
+import android.widget.Toast;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -17,6 +19,7 @@ import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -27,6 +30,7 @@ public class MainActivity extends BridgeActivity {
     private static final String PORTAL_CART_URL = "https://7rokh.com/casting-portal/cart.php";
     private volatile boolean pageReady = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final CastingPdfStore pdfStore = new CastingPdfStore();
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -101,6 +105,51 @@ public class MainActivity extends BridgeActivity {
         webView.addJavascriptInterface(new CastingAppBridge(), "CastingApp");
     }
 
+    private boolean isPortalHost() {
+        Bridge bridge = getBridge();
+        WebView webView = bridge != null ? bridge.getWebView() : null;
+        if (webView == null) {
+            return false;
+        }
+        String url = webView.getUrl();
+        if (url == null || url.isEmpty()) {
+            return false;
+        }
+        String host;
+        try {
+            host = Uri.parse(url).getHost();
+        } catch (Exception ex) {
+            return false;
+        }
+        if (host == null) {
+            return false;
+        }
+        host = host.toLowerCase(Locale.US);
+        if (host.startsWith("www.")) {
+            host = host.substring(4);
+        }
+        return "7rokh.com".equals(host)
+            || host.endsWith(".7rokh.com")
+            || "7rokh.ir".equals(host)
+            || host.endsWith(".7rokh.ir")
+            || "localhost".equals(host)
+            || "127.0.0.1".equals(host);
+    }
+
+    private void notifyResumeSaved(boolean ok) {
+        Bridge bridge = getBridge();
+        WebView webView = bridge != null ? bridge.getWebView() : null;
+        if (webView == null) {
+            return;
+        }
+        String js = "window.__castingResumeSaved&&window.__castingResumeSaved(" + (ok ? "true" : "false") + ")";
+        try {
+            webView.evaluateJavascript(js, null);
+        } catch (Exception ignored) {
+            /* ignore */
+        }
+    }
+
     public class CastingAppBridge {
         @JavascriptInterface
         public void setSecureCapture(boolean secure) {
@@ -127,6 +176,45 @@ public class MainActivity extends BridgeActivity {
                 Thread.currentThread().interrupt();
             }
             return out[0] != null ? out[0] : "";
+        }
+
+        @JavascriptInterface
+        public void beginSave(String id, String filename, String mime, int total) {
+            pdfStore.begin(id, filename, mime, total);
+        }
+
+        @JavascriptInterface
+        public void appendSave(String id, int index, String chunk) {
+            pdfStore.append(id, index, chunk);
+        }
+
+        @JavascriptInterface
+        public void finishSave(String id) {
+            final CastingPdfStore.SavedPdf pdf = pdfStore.take(id);
+            mainHandler.post(() -> {
+                CastingPdfStore.Stored stored = null;
+                if (pdf != null && isPortalHost()) {
+                    try {
+                        stored = pdfStore.store(MainActivity.this, pdf.bytes, pdf.filename);
+                    } catch (Exception ignored) {
+                        stored = null;
+                    }
+                }
+                boolean ok = stored != null;
+                notifyResumeSaved(ok);
+                if (!ok || stored == null) {
+                    return;
+                }
+                if (stored.inDownloads) {
+                    Toast.makeText(
+                        MainActivity.this,
+                        "\u0631\u0632\u0648\u0645\u0647 \u062f\u0631 \u067e\u0648\u0634\u0647 \u062f\u0627\u0646\u0644\u0648\u062f \u0630\u062e\u06cc\u0631\u0647 \u0634\u062f",
+                        Toast.LENGTH_LONG
+                    ).show();
+                }
+                Uri savedUri = stored.uri;
+                mainHandler.postDelayed(() -> pdfStore.present(MainActivity.this, savedUri), 350);
+            });
         }
     }
 
