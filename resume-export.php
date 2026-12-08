@@ -92,12 +92,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         }
     }
     $size = (int) filesize($path);
-    $headerName = 'resume.pdf';
-    if (preg_match('/\A[A-Za-z0-9._ -]+\.pdf\z/', $name) === 1) {
-        $headerName = $name;
+    $headerName = str_replace(['"', '\\', "\r", "\n"], '', $name);
+    if ($headerName === '' || !preg_match('/\.pdf$/iu', $headerName)) {
+        $headerName = 'resume.pdf';
     }
     header('Content-Type: application/pdf');
-    header('Content-Disposition: attachment; filename="' . $headerName . '"');
+    header(
+        'Content-Disposition: attachment; filename*=UTF-8\'\''
+        . rawurlencode($headerName)
+        . '; filename="' . $headerName . '"'
+    );
     header('Content-Length: ' . $size);
     header('X-Content-Type-Options: nosniff');
     readfile($path);

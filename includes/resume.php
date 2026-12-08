@@ -884,6 +884,40 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         if (el && text) el.textContent = text;
       }
 
+      function inlineSheetImages(sheet) {
+        var images = sheet.querySelectorAll('img');
+        var jobs = [];
+        for (var i = 0; i < images.length; i++) {
+          jobs.push(inlineImage(images[i]));
+        }
+        return Promise.all(jobs);
+      }
+
+      function inlineImage(img) {
+        var src = img.currentSrc || img.getAttribute('src') || '';
+        if (!src || src.indexOf('data:') === 0) return Promise.resolve();
+        return fetch(src, { credentials: 'same-origin' }).then(function (res) {
+          if (!res.ok) throw new Error('image');
+          return res.blob();
+        }).then(function (blob) {
+          return new Promise(function (resolve) {
+            var reader = new FileReader();
+            reader.onerror = function () { resolve(); };
+            reader.onload = function () {
+              var data = String(reader.result || '');
+              if (!data) {
+                resolve();
+                return;
+              }
+              img.onload = function () { resolve(); };
+              img.onerror = function () { resolve(); };
+              img.src = data;
+            };
+            reader.readAsDataURL(blob);
+          });
+        }).catch(function () {});
+      }
+
       function pdfFile(blob, filename) {
         try {
           return new File([blob], filename, { type: 'application/pdf' });
@@ -1017,11 +1051,27 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
             }
             button.disabled = true;
             button.textContent = 'در حال ذخیره…';
+            inlineSheetImages(sheet).then(function () {
             var worker = html2pdf().set({
               margin: 0,
               filename: filename,
               image: { type: 'jpeg', quality: 0.98 },
-              html2canvas: { scale: 2, useCORS: true, backgroundColor: '#F8F9FA' },
+              html2canvas: {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#F8F9FA',
+                onclone: function (doc) {
+                  var sheetNode = doc.querySelector('.sheet');
+                  if (sheetNode) sheetNode.style.overflow = 'visible';
+                  var photos = doc.querySelectorAll('.portrait img, .portrait .avatar-fallback');
+                  for (var i = 0; i < photos.length; i++) {
+                    photos[i].style.clipPath = 'none';
+                    photos[i].style.webkitClipPath = 'none';
+                  }
+                  var frame = doc.querySelector('.portrait');
+                  if (frame) frame.style.filter = 'none';
+                }
+              },
               jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
               pagebreak: { mode: ['css', 'legacy'], avoid: ['.section', '.entry', '.header'] }
             }).from(sheet);
@@ -1040,7 +1090,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
                 var sent = false;
                 if (window.CastingApp) {
                   try {
-                    window.CastingApp.downloadUrl(url, /^[\x20-\x7E]+\.pdf$/i.test(filename) ? filename : 'resume.pdf');
+                    window.CastingApp.downloadUrl(url, filename);
                     sent = true;
                   } catch (err) {}
                 }
@@ -1054,6 +1104,9 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
               }).catch(function () {
                 markFailed('ذخیره ممکن نشد. اتصال را بررسی کنید.');
               });
+            }).catch(function () {
+              markFailed('');
+            });
             }).catch(function () {
               markFailed('');
             });
