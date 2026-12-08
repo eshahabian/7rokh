@@ -84,6 +84,75 @@ function casting_resume_icon(string $name): string
  *   show_skills:bool
  * }
  */
+function casting_resume_embedded_photo(array $profile): string
+{
+    $fallback = trim((string) ($profile['photo_full'] ?? ''));
+    if ($fallback === '') {
+        $fallback = trim((string) ($profile['photo_url'] ?? ''));
+    }
+    $id = (int) ($profile['photo_id'] ?? 0);
+    if ($id <= 0 || !function_exists('get_attached_file')) {
+        return $fallback;
+    }
+
+    $path = '';
+    if (function_exists('image_get_intermediate_size') && function_exists('wp_get_upload_dir')) {
+        $medium = image_get_intermediate_size($id, 'medium');
+        if (is_array($medium) && !empty($medium['path'])) {
+            $uploads = wp_get_upload_dir();
+            $candidate = rtrim((string) ($uploads['basedir'] ?? ''), '/\\') . '/' . ltrim((string) $medium['path'], '/\\');
+            if (is_file($candidate)) {
+                $path = $candidate;
+            }
+        }
+    }
+    if ($path === '') {
+        $original = get_attached_file($id);
+        if (is_string($original) && is_file($original)) {
+            $path = $original;
+        }
+    }
+    if ($path === '' || !is_readable($path)) {
+        return $fallback;
+    }
+    $size = filesize($path);
+    if ($size === false || $size <= 0 || $size > 4000000) {
+        return $fallback;
+    }
+    $raw = file_get_contents($path);
+    if (!is_string($raw) || $raw === '') {
+        return $fallback;
+    }
+    if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+        $image = @imagecreatefromstring($raw);
+        if ($image !== false) {
+            $width = imagesx($image);
+            $height = imagesy($image);
+            $max = 900;
+            if ($width > $max || $height > $max) {
+                $scale = $max / max($width, $height);
+                $nw = max(1, (int) round($width * $scale));
+                $nh = max(1, (int) round($height * $scale));
+                $scaled = imagecreatetruecolor($nw, $nh);
+                if ($scaled !== false) {
+                    imagecopyresampled($scaled, $image, 0, 0, 0, 0, $nw, $nh, $width, $height);
+                    imagedestroy($image);
+                    $image = $scaled;
+                }
+            }
+            ob_start();
+            imagejpeg($image, null, 86);
+            $jpeg = ob_get_clean();
+            imagedestroy($image);
+            if (is_string($jpeg) && $jpeg !== '') {
+                return 'data:image/jpeg;base64,' . base64_encode($jpeg);
+            }
+        }
+    }
+
+    return $fallback;
+}
+
 function casting_resume_view_model(int $member_id, int $viewer_id, array $profile): array
 {
     $name = trim((string) ($profile['name'] ?? ''));
@@ -94,10 +163,7 @@ function casting_resume_view_model(int $member_id, int $viewer_id, array $profil
         ? (function_exists('mb_substr') ? mb_substr($name, 0, 1, 'UTF-8') : substr($name, 0, 1))
         : '؟';
 
-    $photo = trim((string) ($profile['photo_url'] ?? ''));
-    if ($photo === '') {
-        $photo = trim((string) ($profile['photo_full'] ?? ''));
-    }
+    $photo = casting_resume_embedded_photo($profile);
 
     if (!function_exists('casting_profile_hides_talent_fields')) {
         $activities_file = __DIR__ . '/activities.php';
@@ -924,18 +990,39 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         }).catch(function () { return ''; });
       }
 
+      function unlockPortraitShape() {
+        var saved = [];
+        var styles = document.querySelectorAll('style');
+        for (var i = 0; i < styles.length; i++) {
+          var text = styles[i].textContent || '';
+          if (text.indexOf('clip-path') === -1) continue;
+          saved.push({ node: styles[i], text: text });
+          styles[i].textContent = text
+            .replace(/clip-path:\s*url\([^;]+\)/g, 'clip-path:none')
+            .replace(/-webkit-clip-path:\s*url\([^;]+\)/g, '-webkit-clip-path:none');
+        }
+        return function () {
+          for (var j = 0; j < saved.length; j++) saved[j].node.textContent = saved[j].text;
+        };
+      }
+
       function prepareSheetForPdf(sheet) {
         var img = sheet.querySelector('.portrait img');
         var previous = img ? (img.getAttribute('src') || '') : '';
+        var restoreShape = unlockPortraitShape();
         document.body.classList.add('pdf-capture');
-        if (!img) return Promise.resolve(function () { document.body.classList.remove('pdf-capture'); });
+        var cleanup = function (putSrc) {
+          return function () {
+            document.body.classList.remove('pdf-capture');
+            restoreShape();
+            if (putSrc && previous) img.src = previous;
+          };
+        };
+        if (!img) return Promise.resolve(cleanup(false));
         return rasterCover(img).then(function (dataUrl) {
-          if (!dataUrl) return function () { document.body.classList.remove('pdf-capture'); };
+          if (!dataUrl) return cleanup(false);
           return new Promise(function (resolve) {
-            var putBack = function () {
-              document.body.classList.remove('pdf-capture');
-              if (previous) img.src = previous;
-            };
+            var putBack = cleanup(true);
             var timer = setTimeout(function () { resolve(putBack); }, 1500);
             img.onload = function () {
               clearTimeout(timer);
@@ -943,7 +1030,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
             };
             img.onerror = function () {
               clearTimeout(timer);
-              resolve(function () { document.body.classList.remove('pdf-capture'); });
+              resolve(cleanup(false));
             };
             img.src = dataUrl;
             if (img.complete) {
