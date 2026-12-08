@@ -97,11 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $headerName = 'resume.pdf';
     }
     header('Content-Type: application/pdf');
-    header(
-        'Content-Disposition: attachment; filename*=UTF-8\'\''
-        . rawurlencode($headerName)
-        . '; filename="' . $headerName . '"'
-    );
+    header('Content-Disposition: attachment; filename="' . $headerName . '"');
     header('Content-Length: ' . $size);
     header('X-Content-Type-Options: nosniff');
     readfile($path);
@@ -142,9 +138,10 @@ $nameDest = casting_resume_export_token_path($dir, $token, '.name');
 if ($dest === '' || !move_uploaded_file($tmp, $dest)) {
     casting_resume_export_json(500, ['ok' => false, 'error' => 'ذخیره ممکن نشد.']);
 }
-file_put_contents($nameDest, casting_resume_export_filename((string) ($_POST['filename'] ?? '')));
+$downloadName = casting_resume_export_filename((string) ($_POST['filename'] ?? ''));
+file_put_contents($nameDest, $downloadName);
 
 casting_resume_export_json(200, [
     'ok'  => true,
-    'url' => casting_url('resume-export.php?t=' . $token),
+    'url' => casting_url('resume-export.php/' . rawurlencode($downloadName) . '?t=' . $token),
 ]);
