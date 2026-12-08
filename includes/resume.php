@@ -488,6 +488,13 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
       clip-path: url(#resume-portrait-clip);
       -webkit-clip-path: url(#resume-portrait-clip);
     }
+    body.pdf-capture .sheet { overflow: visible !important; }
+    body.pdf-capture .portrait { filter: none !important; }
+    body.pdf-capture .portrait img,
+    body.pdf-capture .avatar-fallback {
+      clip-path: none !important;
+      -webkit-clip-path: none !important;
+    }
     .portrait-stroke {
       position: absolute;
       inset: 0;
@@ -884,10 +891,74 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
         if (el && text) el.textContent = text;
       }
 
+      function rasterCover(img) {
+        var src = img.currentSrc || img.getAttribute('src') || '';
+        if (!src || src.indexOf('data:') === 0) return Promise.resolve('');
+        var boxW = img.clientWidth || 240;
+        var boxH = img.clientHeight || 280;
+        return fetch(src, { credentials: 'same-origin' }).then(function (res) {
+          if (!res.ok) throw new Error('photo');
+          return res.blob();
+        }).then(function (blob) {
+          var local = URL.createObjectURL(blob);
+          return new Promise(function (resolve) {
+            var probe = new Image();
+            probe.onload = function () {
+              var canvas = document.createElement('canvas');
+              canvas.width = Math.max(1, Math.round(boxW * 2));
+              canvas.height = Math.max(1, Math.round(boxH * 2));
+              var ctx = canvas.getContext('2d');
+              var scale = Math.max(canvas.width / probe.naturalWidth, canvas.height / probe.naturalHeight);
+              var dw = probe.naturalWidth * scale;
+              var dh = probe.naturalHeight * scale;
+              ctx.drawImage(probe, (canvas.width - dw) / 2, (canvas.height - dh) * 0.18, dw, dh);
+              URL.revokeObjectURL(local);
+              resolve(canvas.toDataURL('image/jpeg', 0.92));
+            };
+            probe.onerror = function () {
+              URL.revokeObjectURL(local);
+              resolve('');
+            };
+            probe.src = local;
+          });
+        }).catch(function () { return ''; });
+      }
+
+      function prepareSheetForPdf(sheet) {
+        var img = sheet.querySelector('.portrait img');
+        var previous = img ? (img.getAttribute('src') || '') : '';
+        document.body.classList.add('pdf-capture');
+        if (!img) return Promise.resolve(function () { document.body.classList.remove('pdf-capture'); });
+        return rasterCover(img).then(function (dataUrl) {
+          if (!dataUrl) return function () { document.body.classList.remove('pdf-capture'); };
+          return new Promise(function (resolve) {
+            var putBack = function () {
+              document.body.classList.remove('pdf-capture');
+              if (previous) img.src = previous;
+            };
+            var timer = setTimeout(function () { resolve(putBack); }, 1500);
+            img.onload = function () {
+              clearTimeout(timer);
+              resolve(putBack);
+            };
+            img.onerror = function () {
+              clearTimeout(timer);
+              resolve(function () { document.body.classList.remove('pdf-capture'); });
+            };
+            img.src = dataUrl;
+            if (img.complete) {
+              clearTimeout(timer);
+              resolve(putBack);
+            }
+          });
+        });
+      }
+
       function inlineSheetImages(sheet) {
         var images = sheet.querySelectorAll('img');
         var jobs = [];
         for (var i = 0; i < images.length; i++) {
+          if (images[i].closest && images[i].closest('.portrait')) continue;
           jobs.push(inlineImage(images[i]));
         }
         return Promise.all(jobs);
@@ -1052,6 +1123,8 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
             button.disabled = true;
             button.textContent = 'در حال ذخیره…';
             inlineSheetImages(sheet).then(function () {
+              return prepareSheetForPdf(sheet);
+            }).then(function (restore) {
             var worker = html2pdf().set({
               margin: 0,
               filename: filename,
@@ -1076,7 +1149,14 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
               pagebreak: { mode: ['css', 'legacy'], avoid: ['.section', '.entry', '.header'] }
             }).from(sheet);
             var task = inApp() ? worker.outputPdf('blob') : worker.save();
+            var restored = false;
+            var finishPortrait = function () {
+              if (restored) return;
+              restored = true;
+              if (typeof restore === 'function') restore();
+            };
             task.then(function (result) {
+              finishPortrait();
               if (!inApp()) {
                 button.disabled = false;
                 button.textContent = label;
@@ -1105,6 +1185,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
                 markFailed('ذخیره ممکن نشد. اتصال را بررسی کنید.');
               });
             }).catch(function () {
+              finishPortrait();
               markFailed('');
             });
             }).catch(function () {
