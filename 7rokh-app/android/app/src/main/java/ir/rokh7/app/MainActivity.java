@@ -56,7 +56,6 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageLoaded(WebView webView) {
                 styleWebView(webView);
-                hookResumeDownload(webView);
                 hideSplash();
             }
 
@@ -199,8 +198,8 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
-        public void saveResume(String filename) {
-            mainHandler.post(() -> printResume(filename));
+        public void downloadUrl(String url, String filename) {
+            mainHandler.post(() -> enqueuePortalDownload(url, filename));
         }
 
         @JavascriptInterface
@@ -479,6 +478,69 @@ public class MainActivity extends BridgeActivity {
         settings.setTextZoom(100);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         attachDownloadHandler(webView);
+    }
+
+    private void enqueuePortalDownload(String url, String filename) {
+        if (!isResumeExportUrl(url)) {
+            Toast.makeText(this, "\u062f\u0627\u0646\u0644\u0648\u062f \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            String name = filename == null ? "" : filename.trim().replaceAll("[\\\\/:*?\"<>|]", "");
+            if (name.isEmpty()) {
+                name = "resume.pdf";
+            }
+            if (!name.toLowerCase(Locale.US).endsWith(".pdf")) {
+                name = name + ".pdf";
+            }
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null && !cookie.isEmpty()) {
+                request.addRequestHeader("Cookie", cookie);
+            }
+            request.setMimeType("application/pdf");
+            request.setTitle(name);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) {
+                Toast.makeText(this, "\u062f\u0627\u0646\u0644\u0648\u062f \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            manager.enqueue(request);
+            Toast.makeText(this, "\u062f\u0627\u0646\u0644\u0648\u062f \u0634\u0631\u0648\u0639 \u0634\u062f", Toast.LENGTH_SHORT).show();
+        } catch (Exception ignored) {
+            Toast.makeText(this, "\u062f\u0627\u0646\u0644\u0648\u062f \u0645\u0645\u06a9\u0646 \u0646\u0634\u062f", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean isResumeExportUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return false;
+        }
+        Uri uri;
+        try {
+            uri = Uri.parse(url);
+        } catch (Exception ex) {
+            return false;
+        }
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) {
+            return false;
+        }
+        String host = uri.getHost();
+        if (host == null) {
+            return false;
+        }
+        host = host.toLowerCase(Locale.US);
+        if (host.startsWith("www.")) {
+            host = host.substring(4);
+        }
+        boolean portal = "7rokh.com".equals(host)
+            || host.endsWith(".7rokh.com")
+            || "7rokh.ir".equals(host)
+            || host.endsWith(".7rokh.ir");
+        String path = uri.getPath();
+        return portal && path != null && path.contains("resume-export.php");
     }
 
     private void attachDownloadHandler(WebView webView) {

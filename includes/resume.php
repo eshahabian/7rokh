@@ -1036,7 +1036,24 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
                 markFailed('');
                 return;
               }
-              saveWithBridge(result, filename);
+              uploadResume(result, filename).then(function (url) {
+                var sent = false;
+                if (window.CastingApp) {
+                  try {
+                    window.CastingApp.downloadUrl(url, filename);
+                    sent = true;
+                  } catch (err) {}
+                }
+                if (!sent) window.location.href = url;
+                button.disabled = false;
+                button.textContent = 'ذخیره شد';
+                note('رزومه در پوشهٔ دانلود گوشی ذخیره می‌شود.');
+                setTimeout(function () {
+                  if (button.textContent === 'ذخیره شد') button.textContent = label;
+                }, 2200);
+              }).catch(function () {
+                markFailed('ذخیره ممکن نشد. اتصال را بررسی کنید.');
+              });
             }).catch(function () {
               markFailed('');
             });
