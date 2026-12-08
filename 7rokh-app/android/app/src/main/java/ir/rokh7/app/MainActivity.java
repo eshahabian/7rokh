@@ -553,7 +553,7 @@ public class MainActivity extends BridgeActivity {
             }
             try {
                 String name = URLUtil.guessFileName(url, contentDisposition, mimeType);
-                if (name == null || name.trim().isEmpty()) {
+                if (name == null || name.trim().isEmpty() || name.toLowerCase(Locale.US).endsWith(".php")) {
                     name = "resume.pdf";
                 }
                 DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));

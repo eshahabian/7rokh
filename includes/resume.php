@@ -1040,7 +1040,7 @@ function casting_render_resume_page(array $model, bool $is_self, int $member_id 
                 var sent = false;
                 if (window.CastingApp) {
                   try {
-                    window.CastingApp.downloadUrl(url, filename);
+                    window.CastingApp.downloadUrl(url, /^[\x20-\x7E]+\.pdf$/i.test(filename) ? filename : 'resume.pdf');
                     sent = true;
                   } catch (err) {}
                 }
